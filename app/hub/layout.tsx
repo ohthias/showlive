@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
 import { ArrowUpRight, LayoutTemplate, SlidersHorizontal } from "lucide-react";
+import { AccountProvider } from "@/components/auth/AccountProvider";
 import { ByRoboStage, Logo } from "@/components/ui/brand";
 import { StickerTag, ToolScope } from "@/components/stage";
 import { toolLinkClass } from "@/components/ui/tool";
 import { ThemeController } from "@/components/ui/ThemeController";
 import { claimPendingInvites, getIdentity } from "@/lib/auth/access";
 
-export const metadata: Metadata = { title: { default: "Hub", template: "%s · Hub · ShowLive" }, robots: { index: false } };
+export const metadata: Metadata = { title: "Hub", robots: { index: false } };
 
 export default async function HubLayout({ children }: { children: React.ReactNode }) {
   const me = await getIdentity();
@@ -28,16 +29,19 @@ export default async function HubLayout({ children }: { children: React.ReactNod
           <ByRoboStage className="ml-1 hidden sm:inline" />
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <Link href="/hub/templates" className={toolLinkClass("ghost", "sm")}>
-              <LayoutTemplate size={15} /> <span className="sr-only md:not-sr-only">Templates</span>
+              <LayoutTemplate size={15} /> <span className="hidden md:inline">Templates</span>
             </Link>
             <Link href="/hub/preferencias" className={toolLinkClass("ghost", "sm")}>
-              <SlidersHorizontal size={15} /> <span className="sr-only md:not-sr-only">Preferências</span>
+              <SlidersHorizontal size={15} /> <span className="hidden md:inline">Preferências</span>
             </Link>
             <a href={`${rs}/dashboard`} className={toolLinkClass("ghost", "sm", "hidden xl:inline-flex")}>
               Dashboard RoboStage <ArrowUpRight size={14} />
             </a>
             <ThemeController />
-            <UserButton />
+            {/* Mantém a sessão renovada em todo o hub, porque o layout não desmonta. */}
+            <AccountProvider>
+              <UserButton />
+            </AccountProvider>
           </div>
         </div>
       </header>

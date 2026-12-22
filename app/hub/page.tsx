@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/brand";
 import { AnimatedBackground, DisplayHeading } from "@/components/stage";
 import { getIdentity } from "@/lib/auth/access";
 import { listMyEvents, loadPrefs, loadTemplates } from "@/lib/live/hub-data";
+import { backgroundSrc } from "@/lib/live/background-src";
 import { formatLabel } from "@/lib/competition/event-format";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export default async function HubHome() {
   const live = events.filter((e) => e.status === "live").length;
 
   return (
-    <main id="conteudo" tabIndex={-1}>
+    <main>
       <section className="relative isolate overflow-hidden border-b border-base-300 bg-base-100 px-4 py-12 sm:px-6">
         <AnimatedBackground />
         <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-6">
@@ -63,7 +64,7 @@ export default async function HubHome() {
                   >
                     <div className="relative h-28 overflow-hidden" style={{ background: bg, color: text }}>
                       {e.theme.background && !e.theme.background.endsWith(".mp4") && (
-                        <div className="absolute inset-0 bg-cover bg-center opacity-50" style={{ backgroundImage: `url(${e.theme.background})` }} />
+                        <div className="absolute inset-0 bg-cover bg-center opacity-50" style={{ backgroundImage: `url(${backgroundSrc(e.theme.background)})` }} />
                       )}
                       <div aria-hidden className="absolute -right-6 -top-6 size-24 rotate-12 rounded-tl-2xl rounded-br-2xl" style={{ background: accent }} />
                       <div className="relative flex h-full flex-col justify-end p-4">

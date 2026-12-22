@@ -1,13 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { ClerkProvider } from "@clerk/nextjs";
-import { ptBR } from "@clerk/localizations";
-import "@fontsource-variable/roboto";
-import "@fontsource-variable/roboto/wght-italic.css";
-import "@fontsource-variable/roboto-mono";
+import "./fonts.css";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ConfirmProvider } from "@/components/ui/Confirm";
-import { themeBootScript } from "@/components/ui/ThemeController";
+import { themeBootScript } from "@/components/ui/theme-boot";
 
 const SITE = process.env.NEXT_PUBLIC_SHOWLIVE_URL ?? "https://showlive.robostage.com.br";
 
@@ -40,14 +36,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
       <body className="min-h-dvh bg-base-100 font-sans text-base-content antialiased">
-        <a href="#conteudo" className="skip-link">
-          Pular para o conteúdo
-        </a>
-        <ClerkProvider localization={ptBR} allowedRedirectOrigins={["https://showlive.robostage.com.br"]}>
-          <ToastProvider position="bottom-right">
-            <ConfirmProvider>{children}</ConfirmProvider>
-          </ToastProvider>
-        </ClerkProvider>
+        <ToastProvider position="bottom-right">
+          <ConfirmProvider>{children}</ConfirmProvider>
+        </ToastProvider>
       </body>
     </html>
   );
