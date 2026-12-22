@@ -9,6 +9,7 @@ import { accessCodes, eventMembers, events, judgingRooms, rounds } from "@/db/sc
 import { requireEventRole } from "@/lib/auth/access";
 import { cleanText, run, UserError } from "@/lib/auth/action";
 import { normalizeCode } from "@/lib/codes/codes";
+import { ownsEmail } from "@/lib/auth/verified-email";
 import { clearRefereeSession, writeRefereeSession } from "@/lib/auth/referee";
 import { codeAttemptBlocked, recordCodeFailure } from "@/lib/codes/code-attempts";
 import { assignLiveCode, releaseLiveCode, resolveCode } from "@/lib/codes/unique-code";
@@ -106,8 +107,9 @@ export async function inviteMember(eventId: string, rawEmail: string, role: "adm
       let found: { id: string; name: string } | null = null;
       try {
         const client = await clerkClient();
-        const { data } = await client.users.getUserList({ emailAddress: [email], limit: 1 });
-        const u = data[0];
+        const { data } = await client.users.getUserList({ emailAddress: [email], limit: 10 });
+        // Conta que só digitou o e-mail, sem confirmar, não recebe o acesso.
+        const u = data.find((x) => ownsEmail(x, email));
         if (u) found = { id: u.id, name: [u.firstName, u.lastName].filter(Boolean).join(" ") || u.username || email };
       } catch (err) {
         console.warn("[invite] não consegui consultar o Clerk", err);

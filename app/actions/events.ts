@@ -46,12 +46,17 @@ export interface CreateEventInput {
   roundCount: number;
 }
 
+/** Evita que uma conta encha o banco criando eventos sem parar. */
+const MAX_EVENTS_PER_OWNER = 200;
+
 export async function createEvent(input: CreateEventInput) {
   return run(async () => {
     const { userId } = await auth();
     if (!userId) throw new UserError("Entre com sua conta RoboStage para criar eventos.");
     const me = await getIdentity();
     const db = await getDb();
+    const [{ owned }] = await db.select({ owned: sql<number>`count(*)::int` }).from(events).where(eq(events.ownerId, userId));
+    if (owned >= MAX_EVENTS_PER_OWNER) throw new UserError(`Limite de ${MAX_EVENTS_PER_OWNER} eventos por conta. Apague os antigos para criar novos.`);
     const [prefRow] = await db.select().from(userPreferences).where(eq(userPreferences.userId, userId)).limit(1);
     const prefs = mergePrefs(prefRow?.prefs);
 

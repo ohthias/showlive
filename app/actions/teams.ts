@@ -8,6 +8,10 @@ import { requireEventRole } from "@/lib/auth/access";
 import { cleanText, run, UserError } from "@/lib/auth/action";
 import { nudge } from "@/lib/live/live-hub";
 
+/** 200 equipes com nome, número e organização cabem com folga. */
+const MAX_TEAMS_TEXT = 50_000;
+const MAX_LINE = 300;
+
 /**
  * Aceita uma equipe por linha. Formatos:
  *   "Robôs do Sertão"
@@ -15,7 +19,8 @@ import { nudge } from "@/lib/live/live-hub";
  *   "12345; Robôs do Sertão; Escola X"
  */
 function parseLine(line: string) {
-  const parts = line.split(/\s*[;\t]\s*/);
+  // Sem \s* em volta do separador: em linhas com muitos espaços a expressão ficava quadrática.
+  const parts = line.split(/[;\t]/).map((p) => p.trim());
   let first = cleanText(parts[0]);
   let number: string | null = null;
   const m = first.match(/^#?(\d{1,6})\s*[-–—:]\s*(.+)$/);
@@ -33,6 +38,8 @@ function parseLine(line: string) {
 export async function addTeams(eventId: string, text: string) {
   return run(async () => {
     await requireEventRole(eventId, "admin");
+    if (typeof text !== "string") throw new UserError("Lista de equipes inválida.");
+    if (text.length > MAX_TEAMS_TEXT) throw new UserError("Lista grande demais. Cole no máximo 200 equipes por vez.");
     const db = await getDb();
     const existing = new Set(
       (await db.select({ name: teams.name }).from(teams).where(eq(teams.eventId, eventId))).map((t) => t.name.toLowerCase()),
@@ -41,7 +48,7 @@ export async function addTeams(eventId: string, text: string) {
     const seen = new Set<string>();
     const rows = text
       .split(/\r?\n/)
-      .map((l) => l.trim())
+      .map((l) => l.trim().slice(0, MAX_LINE))
       .filter(Boolean)
       .map(parseLine)
       .filter((t) => {
@@ -148,7 +155,7 @@ export async function deleteRound(eventId: string, roundId: string) {
     const [{ n }] = await db
       .select({ n: sql<number>`count(*)::int` })
       .from(scores)
-      .where(eq(scores.roundId, roundId));
+      .where(and(eq(scores.roundId, roundId), eq(scores.eventId, eventId)));
     await db.delete(rounds).where(and(eq(rounds.id, roundId), eq(rounds.eventId, eventId)));
     nudge(eventId);
     revalidatePath(`/hub/${eventId}`, "layout");

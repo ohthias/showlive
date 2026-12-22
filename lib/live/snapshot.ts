@@ -4,7 +4,9 @@ import { getDb } from "@/db/client";
 import { activity, eventSettings, events, matches, rounds, scores, teams, type EventRow, type EventSettingsRow } from "@/db/schema";
 import { challengeGroups } from "../competition/alliance-config";
 import { DEFAULT_CAMERA } from "./screen";
+import { publicSettings } from "./public-settings";
 import { sanitizeScenes } from "./scenes";
+import { safeBackground } from "./themes";
 import { formatLabel, scoringOf } from "../competition/event-format";
 import { computePlayoffs, roundProgress } from "../competition/ranking";
 import type { LiveSettings, LiveSnapshot } from "./live-types";
@@ -174,12 +176,11 @@ export async function buildSnapshot(event: EventRow, audience: "public" | "staff
   }
 
   if (audience === "public") {
-    settings.mesaNotice = null;
-    // O nome de quem lançou fica só para a organização.
+    // O nome de quem lançou e a nota anterior (que pode nunca ter sido aprovada) ficam só para a organização.
     liveActivity = liveActivity
       // Avisos não entram no letreiro: o telão mostra só o aviso atual (settings.screenMessage).
       .filter((a) => ["score", "score_edit", "score_void", "match"].includes(a.kind))
-      .map((a) => ({ ...a, payload: { ...a.payload, by: undefined } }));
+      .map((a) => ({ ...a, payload: { ...a.payload, by: undefined, previous: undefined } }));
   }
 
   return {
@@ -193,7 +194,7 @@ export async function buildSnapshot(event: EventRow, audience: "public" | "staff
       season: event.season,
       seasonLabel: formatLabel(event).name,
       status: event.status,
-      theme: event.theme,
+      theme: { ...event.theme, background: safeBackground(event.theme.background) },
       timer: {
         durationSec: event.timerDurationSec,
         startedAt: event.timerStartedAt?.getTime() ?? null,
@@ -205,7 +206,7 @@ export async function buildSnapshot(event: EventRow, audience: "public" | "staff
         ? { name: event.challenge.name, type: event.challenge.type, objective: event.challenge.objective }
         : null,
     },
-    settings,
+    settings: audience === "public" ? publicSettings(settings) : settings,
     rounds: liveRounds,
     teams: liveTeams,
     scores: liveScores,

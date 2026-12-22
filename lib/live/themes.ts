@@ -174,16 +174,27 @@ function pick<T extends string>(v: unknown, list: readonly { id: T }[], fallback
   return list.some((o) => o.id === v) ? (v as T) : fallback;
 }
 
+/**
+ * Fundo do telão. Vai para dentro de `url(...)` no CSS, então aspas,
+ * parênteses e afins são codificados: sem isso um link montado de propósito
+ * injetaria outras regras de estilo na página.
+ */
+export function safeBackground(value: unknown): string | null {
+  const v = typeof value === "string" ? value.trim() : "";
+  if (/^\/images\/[\w/.-]+$/.test(v)) return v;
+  if (!/^https:\/\//i.test(v) || !URL.canParse(v)) return null;
+  const url = new URL(v).href.replace(/["'()\\;\s]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+  return url.length <= 500 ? url : null;
+}
+
 export function sanitizeTheme(input: Partial<EventTheme> | null | undefined, fallback: EventTheme): EventTheme {
   const colors = (input?.colors ?? fallback.colors).map((c, i) => (HEX.test(c) ? c : fallback.colors[i])) as EventTheme["colors"];
-  const bg = typeof input?.background === "string" && input.background.trim() ? input.background.trim() : null;
-  const safeBg = bg && (bg.startsWith("/images/") || /^https:\/\//.test(bg)) ? bg.slice(0, 500) : null;
   const logo = typeof input?.logoUrl === "string" && /^https:\/\//.test(input.logoUrl) ? input.logoUrl.slice(0, 500) : null;
   const op = Number(input?.patternOpacity ?? fallback.patternOpacity);
   return {
     preset: typeof input?.preset === "string" ? input.preset.slice(0, 40) : "custom",
     colors,
-    background: safeBg,
+    background: safeBackground(input?.background),
     blur: Boolean(input?.blur),
     logoUrl: logo,
     secondary: typeof input?.secondary === "string" && HEX.test(input.secondary) ? input.secondary : fallback.secondary,

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { securityHeaders } from "./lib/security/headers";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -8,6 +9,13 @@ const nextConfig: NextConfig = {
   // indexar páginas de evento.
   async headers() {
     return [
+      {
+        source: "/:path*",
+        headers: securityHeaders({
+          publishableKey: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+          dev: process.env.NODE_ENV === "development",
+        }),
+      },
       {
         source: "/e/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex" }],

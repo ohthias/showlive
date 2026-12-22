@@ -5,6 +5,7 @@ import { auth } from "@clerk/nextjs/server";
 import { notFound, redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { accessCodes, challengeTemplates, eventMembers, events, scores, teams, userPreferences } from "@/db/schema";
+import { safeBackground } from "./themes";
 import { mergePrefs } from "../auth/prefs";
 import { AccessError, requireEventRole, type MemberRole } from "../auth/access";
 
@@ -44,7 +45,7 @@ export async function listMyEvents(userId: string) {
   ]);
   const tc = new Map(teamCounts.map((r) => [r.eventId, r.n]));
   const sc = new Map(scoreCounts.map((r) => [r.eventId, r.n]));
-  return rows.map((r) => ({ ...r, teams: tc.get(r.id) ?? 0, scores: sc.get(r.id) ?? 0 }));
+  return rows.map((r) => ({ ...r, theme: { ...r.theme, background: safeBackground(r.theme.background) }, teams: tc.get(r.id) ?? 0, scores: sc.get(r.id) ?? 0 }));
 }
 
 /** Carrega o evento para as páginas do hub (memoizado por requisição). */
