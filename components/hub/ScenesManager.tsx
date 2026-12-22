@@ -100,11 +100,12 @@ function Monitor({
 
 function Seg<T extends string | number>({ value, options, onChange }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="join">
+    <div className="join flex-wrap">
       {options.map((o) => (
         <button
           key={String(o.v)}
           type="button"
+          aria-pressed={value === o.v}
           className={`btn join-item btn-sm ${value === o.v ? "btn-neutral" : "btn-ghost border-base-300"}`}
           onClick={() => onChange(o.v)}
         >
@@ -289,15 +290,16 @@ export function ScenesManager({ eventId, code, live, initial }: { eventId: strin
               }}
               tools={
                 <>
-                  <button className="btn btn-ghost btn-xs btn-square" title="Editar" onClick={() => setEditing({ ...sc })}>
+                  <button className="btn btn-ghost btn-xs btn-square" title="Editar" aria-label={`Editar ${sc.name}`} onClick={() => setEditing({ ...sc })}>
                     <Pencil size={13} />
                   </button>
-                  <button className="btn btn-ghost btn-xs btn-square" title="Mover para a esquerda" disabled={i === 0 || pending} onClick={() => move(sc.id, -1)}>
+                  <button className="btn btn-ghost btn-xs btn-square" title="Mover para a esquerda" aria-label={`Mover ${sc.name} para a esquerda`} disabled={i === 0 || pending} onClick={() => move(sc.id, -1)}>
                     <ArrowLeft size={13} />
                   </button>
                   <button
                     className="btn btn-ghost btn-xs btn-square"
                     title="Mover para a direita"
+                    aria-label={`Mover ${sc.name} para a direita`}
                     disabled={i === state.items.length - 1 || pending}
                     onClick={() => move(sc.id, 1)}
                   >
@@ -306,6 +308,7 @@ export function ScenesManager({ eventId, code, live, initial }: { eventId: strin
                   <button
                     className="btn btn-ghost btn-xs btn-square text-error"
                     title="Apagar"
+                    aria-label={`Apagar ${sc.name}`}
                     disabled={pending}
                     onClick={() => confirm(`Apagar a cena “${sc.name}”?`) && remove(sc.id)}
                   >
@@ -382,7 +385,7 @@ export function ScenesManager({ eventId, code, live, initial }: { eventId: strin
                 </Field>
               )}
               {(editing.layout === "leaders" || editing.layout === "spotlight" || editing.layout === "camera") && (
-                <Field label="Quantas equipes">
+                <Field label="Quantas equipes" group>
                   <Seg
                     value={editing.topN}
                     options={[3, 5, 8, 10].map((n) => ({ v: n as Scene["topN"], label: `Top ${n}` }))}
@@ -400,20 +403,20 @@ export function ScenesManager({ eventId, code, live, initial }: { eventId: strin
                   </Field>
                 </>
               )}
-              <Field label="Cronômetro">
+              <Field label="Cronômetro" group>
                 <Seg value={editing.showTimer} options={TOGGLE_OPTS} onChange={(v) => set("showTimer", v)} />
               </Field>
-              <Field label="Letreiro de resultados">
+              <Field label="Letreiro de resultados" group>
                 <Seg value={editing.showTicker} options={TOGGLE_OPTS} onChange={(v) => set("showTicker", v)} />
               </Field>
-              <Field label="QR code de acesso">
+              <Field label="QR code de acesso" group>
                 <Seg value={editing.showQr} options={TOGGLE_OPTS} onChange={(v) => set("showQr", v)} />
               </Field>
               <Field label="Cabeçalho" hint="Nome do evento, status e cronômetro no topo">
                 <input type="checkbox" className="toggle toggle-primary" checked={editing.showHeader} onChange={(e) => set("showHeader", e.target.checked)} />
               </Field>
               {(editing.layout === "ranking" || editing.layout === "leaders") && (
-                <Field label="Janela da câmera" hint="Usa a câmera configurada em Telão, se estiver ligada">
+                <Field label="Janela da câmera" hint="Usa a câmera configurada em Telão, se estiver ligada" group>
                   <Seg
                     value={editing.camera}
                     options={[
@@ -433,13 +436,15 @@ export function ScenesManager({ eventId, code, live, initial }: { eventId: strin
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+/** Um campo nativo vira <label>; um conjunto de botões (`group`) vira grupo nomeado. */
+function Field({ label, hint, group, children }: { label: string; hint?: string; group?: boolean; children: React.ReactNode }) {
+  const Box = group ? "div" : "label";
   return (
-    <div>
-      <p className="text-sm font-medium">{label}</p>
-      {hint && <p className="text-xs text-base-content/55">{hint}</p>}
-      <div className="mt-1.5">{children}</div>
-    </div>
+    <Box className="block" role={group ? "group" : undefined} aria-label={group ? label : undefined}>
+      <span className="block text-sm font-medium">{label}</span>
+      {hint && <span className="block text-xs text-base-content/55">{hint}</span>}
+      <span className="mt-1.5 block">{children}</span>
+    </Box>
   );
 }
 

@@ -62,19 +62,21 @@ export function ScoresMatrix({ initial, missions, challenge }: { initial: LiveSn
       <p className="mb-4 text-sm text-base-content/60">
         Clique numa célula para ver a súmula, corrigir a nota ou apagá-la para a mesa avaliar de novo. Toda correção fica no histórico.
       </p>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" role="region" aria-label="Tabela de pontuações" tabIndex={0}>
         <table className="table table-sm">
           <thead>
             <tr className="font-mono text-[10px] tracking-[0.12em]">
-              <th className="sticky left-0 z-10 w-10 min-w-10 bg-base-100">#</th>
-              <th className="sticky left-10 z-10 bg-base-100 shadow-[1px_0_0_var(--color-base-300)]">EQUIPE</th>
+              <th scope="col" aria-label="Posição" className="sticky left-0 z-10 w-10 min-w-10 bg-base-100">
+                #
+              </th>
+              <th scope="col" className="sticky left-10 z-10 bg-base-100 shadow-[1px_0_0_var(--color-base-300)]">EQUIPE</th>
               {rounds.map((r) => (
-                <th key={r.id} className={`text-center ${r.kind !== "qualifying" ? "text-primary" : ""}`}>
+                <th scope="col" key={r.id} className={`text-center ${r.kind !== "qualifying" ? "text-primary" : ""}`}>
                   {r.name.toUpperCase()}
                   {r.arena && <span className="block text-[9px] opacity-60">{r.arena.toUpperCase()}</span>}
                 </th>
               ))}
-              <th className="text-right">{bestLabel(s.event.scoring, s.settings.rankingMode)}</th>
+              <th scope="col" className="text-right">{bestLabel(s.event.scoring, s.settings.rankingMode)}</th>
             </tr>
           </thead>
           <tbody>
@@ -91,12 +93,13 @@ export function ScoresMatrix({ initial, missions, challenge }: { initial: LiveSn
                         type="button"
                         onClick={() => open(row.team, r)}
                         title={sc ? `${sc.pending ? "PENDENTE · " : ""}${sc.by ?? ""}${sc.gp ? ` · GP ${sc.gp}` : ""}` : "Sem nota"}
+                        aria-label={`${row.team.name}, ${r.name}: ${sc ? `${formatValue(sc.points ?? 0, r.extra?.scoring ?? s.event.scoring)}${sc.pending ? ", aguardando aprovação" : ""}` : "sem nota"}`}
                         className={`h-9 w-full min-w-16 rounded-tl-md rounded-br-md font-mono tabular-nums transition ${
                           sc?.pending
                             ? "border-2 border-dashed border-warning bg-warning/10 font-bold"
                             : sc
                               ? "bg-base-200 font-bold hover:bg-base-300"
-                              : "border border-dashed border-base-300 text-base-content/30 hover:border-base-content/40"
+                              : "border border-dashed border-base-300 text-base-content/60 hover:border-base-content/40"
                         }`}
                       >
                         {sc ? formatValue(sc.points ?? 0, r.extra?.scoring ?? s.event.scoring) : "—"}
@@ -114,7 +117,7 @@ export function ScoresMatrix({ initial, missions, challenge }: { initial: LiveSn
         </table>
       </div>
 
-      <dialog ref={dialog} className="modal" onClose={() => setCell(null)}>
+      <dialog ref={dialog} className="modal" aria-labelledby="celula-titulo" onClose={() => setCell(null)}>
         {cell && (
           <CellEditor
             key={`${cell.team.id}:${cell.round.id}:${idx.get(`${cell.team.id}:${cell.round.id}`)?.at ?? 0}`}
@@ -130,7 +133,7 @@ export function ScoresMatrix({ initial, missions, challenge }: { initial: LiveSn
           />
         )}
         <form method="dialog" className="modal-backdrop">
-          <button>fechar</button>
+          <button tabIndex={-1}>fechar</button>
         </form>
       </dialog>
     </Panel>
@@ -227,7 +230,7 @@ function CellEditor({
     <div className="modal-box max-w-lg rounded-tl-3xl rounded-br-3xl rounded-tr-none rounded-bl-none border-2 border-base-content p-0 shadow-[8px_8px_0_0_var(--color-secondary)]">
       <div className="border-b border-base-300 px-6 py-4">
         <p className="kicker">/ {round.name.toUpperCase()}</p>
-        <h3 className="text-lg font-bold">{team.name}</h3>
+        <h2 id="celula-titulo" className="text-lg font-bold">{team.name}</h2>
       </div>
       <div className="space-y-5 p-6">
         {isPending && (

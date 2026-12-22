@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Settings2 } from "lucide-react";
 
 /**
@@ -42,6 +42,20 @@ export function useMesaDevicePrefs(keepScreenOnDefault: boolean) {
 }
 
 export function MesaDeviceMenu({ prefs, onChange }: { prefs: MesaDevicePrefs; onChange: (p: MesaDevicePrefs) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  // Toque fora fecha.
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+
   const row = (key: keyof MesaDevicePrefs, label: string, hint: string) => (
     <label className="flex cursor-pointer items-start justify-between gap-3 py-2">
       <span>
@@ -52,11 +66,31 @@ export function MesaDeviceMenu({ prefs, onChange }: { prefs: MesaDevicePrefs; on
     </label>
   );
   return (
-    <div className="dropdown dropdown-end">
-      <button type="button" tabIndex={0} className="btn btn-ghost btn-sm btn-square" aria-label="Ajustes da mesa neste aparelho">
+    <div
+      ref={box}
+      className="relative"
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open) return;
+        setOpen(false);
+        trigger.current?.focus();
+      }}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        aria-expanded={open}
+        aria-controls="mesa-ajustes"
+        onClick={() => setOpen((v) => !v)}
+        className="btn btn-ghost btn-sm btn-square"
+        aria-label="Ajustes da mesa neste aparelho"
+      >
         <Settings2 size={18} />
       </button>
-      <div tabIndex={0} className="dropdown-content z-40 mt-2 w-72 rounded-tl-2xl rounded-br-2xl border-2 border-base-content bg-base-100 p-4 shadow-[6px_6px_0_0_var(--color-base-content)]">
+      <div
+        id="mesa-ajustes"
+        hidden={!open}
+        className="absolute right-0 top-full z-40 mt-2 max-h-[70dvh] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-tl-2xl rounded-br-2xl border-2 border-base-content bg-base-100 p-4 shadow-[6px_6px_0_0_var(--color-base-content)]"
+      >
         <p className="kicker">/ AJUSTES DESTE APARELHO</p>
         <div className="mt-1 divide-y divide-base-300">
           {row("dark", "Tema escuro", "Melhor em ginásio escuro ou à noite.")}

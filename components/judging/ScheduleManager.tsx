@@ -385,10 +385,10 @@ function SessionForm({
         aria-label="Duração em minutos"
       />
       {session && (
-        <input className="input input-bordered input-sm" placeholder="Observação (só a organização e a banca veem)" value={notes} maxLength={200} onChange={(e) => setNotes(e.target.value)} />
+        <input className="input input-bordered input-sm" aria-label="Observação" placeholder="Observação (só a organização e a banca veem)" value={notes} maxLength={200} onChange={(e) => setNotes(e.target.value)} />
       )}
       <div className="flex gap-1">
-        <button className="btn btn-sm btn-primary" disabled={pending}>
+        <button className="btn btn-sm btn-primary" disabled={pending} aria-label={session ? "Salvar sessão" : undefined}>
           {session ? <Check size={15} /> : <Plus size={15} />} {session ? "" : "Adicionar"}
         </button>
         {session && (
@@ -452,8 +452,8 @@ function SessionRow({
       <span className="w-14 shrink-0 font-mono text-sm font-bold">
         <LocalTime iso={session.startsAt} />
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">
+      <div className="min-w-0 flex-1 basis-40">
+        <p className="break-words font-medium">
           {session.teamNumber && <span className="mr-1.5 font-mono text-xs text-base-content/50">#{session.teamNumber}</span>}
           {session.teamName}
         </p>
@@ -465,7 +465,7 @@ function SessionRow({
         {sent}/{needed.length} fichas
       </span>
       <SessionStatusPill status={session.status} />
-      <Link href={`/hub/${eventId}/avaliacao/sessao/${session.id}`} className="btn btn-sm btn-outline">
+      <Link href={`/hub/${eventId}/avaliacao/sessao/${session.id}`} className="btn btn-sm btn-outline" aria-label={`Avaliar ${session.teamName}`}>
         <NotebookPen size={14} /> Avaliar
       </Link>
       {isAdmin && (

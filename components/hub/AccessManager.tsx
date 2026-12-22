@@ -67,8 +67,8 @@ export function AccessManager({
           live ? "border-primary/40 bg-primary/5" : "border-dashed border-base-content/25 bg-base-100"
         }`}
       >
-        <KeyRound size={20} className={live ? "mt-0.5 text-primary" : "mt-0.5 text-base-content/50"} />
-        <p className="text-sm">
+        <KeyRound size={20} className={live ? "mt-0.5 shrink-0 text-primary" : "mt-0.5 shrink-0 text-base-content/50"} />
+        <p className="min-w-0 text-sm [overflow-wrap:anywhere]">
           {live ? (
             <>
               <b>Evento ao vivo — códigos ativos.</b> Eles foram gerados quando o evento entrou no ar e deixam de funcionar assim que ele
@@ -121,7 +121,7 @@ export function AccessManager({
             {codes.map((c) => (
               <li key={c.id} className={`py-2.5 ${c.active ? "" : "opacity-55"}`}>
                 <div className="flex flex-wrap items-center gap-3">
-                <span className="w-20 truncate text-sm font-medium">{c.label}</span>
+                <span className="min-w-20 max-w-full break-words text-sm font-medium">{c.label}</span>
                 {c.code ? (
                   <CopyChip value={c.code} />
                 ) : (
@@ -137,15 +137,16 @@ export function AccessManager({
                     checked={c.active}
                     disabled={pending}
                     onChange={() => act(() => setRefereeCodeActive(eventId, c.id, !c.active))}
-                    aria-label={c.active ? "Desativar" : "Ativar"}
+                    aria-label={`${c.label} ativa`}
                   />
-                  <button type="button" className="btn btn-ghost btn-xs btn-square" title="Trocar código" disabled={pending || !live} onClick={() => act(() => rotateRefereeCode(eventId, c.id), "Código trocado.")}>
+                  <button type="button" className="btn btn-ghost btn-xs btn-square" title="Trocar código" aria-label={`Trocar código da ${c.label}`} disabled={pending || !live} onClick={() => act(() => rotateRefereeCode(eventId, c.id), "Código trocado.")}>
                     <RefreshCw size={14} />
                   </button>
                   <button
                     type="button"
                     className="btn btn-ghost btn-xs btn-square text-error"
                     title="Apagar"
+                    aria-label={`Apagar código da ${c.label}`}
                     disabled={pending}
                     onClick={async () => {
                       if ((await confirm({ title: `Apagar o código da ${c.label}?`, confirmLabel: "Apagar", danger: true })) !== false)
@@ -168,7 +169,7 @@ export function AccessManager({
               setLabel("");
             }}
           >
-            <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={`Mesa ${codes.length + 1}`} maxLength={30} className="input input-bordered input-sm flex-1" />
+            <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={`Mesa ${codes.length + 1}`} maxLength={30} aria-label="Nome da nova mesa" className="input input-bordered input-sm flex-1" />
             <button className={`btn btn-sm btn-secondary ${cornerBtn}`} disabled={pending}>
               <Plus size={14} /> Nova mesa
             </button>
@@ -192,8 +193,8 @@ export function AccessManager({
             });
           }}
         >
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@exemplo.com" className="input input-bordered input-sm" />
-          <select value={role} onChange={(e) => setRole(e.target.value as "admin" | "scorer")} className="select select-bordered select-sm">
+          <input type="email" required autoComplete="off" aria-label="E-mail da pessoa convidada" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@exemplo.com" className="input input-bordered input-sm" />
+          <select aria-label="Papel da pessoa convidada" value={role} onChange={(e) => setRole(e.target.value as "admin" | "scorer")} className="select select-bordered select-sm">
             <option value="admin">Admin</option>
             <option value="scorer">Apurador</option>
           </select>
@@ -209,10 +210,10 @@ export function AccessManager({
                 <UserRound size={16} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">
+                <p className="break-words text-sm font-medium">
                   {m.name ?? m.email} {m.isMe && <span className="text-base-content/45">(você)</span>}
                 </p>
-                <p className="truncate text-xs text-base-content/55">
+                <p className="break-words text-xs text-base-content/55">
                   {m.email} {m.status === "pending" && <span className="ml-1 font-semibold text-warning">· pendente</span>}
                 </p>
               </div>
@@ -225,6 +226,7 @@ export function AccessManager({
                     disabled={pending}
                     onChange={(e) => act(() => updateMemberRole(eventId, m.id, e.target.value as "admin" | "scorer"))}
                     className="select select-ghost select-xs"
+                    aria-label={`Papel de ${m.name ?? m.email}`}
                     title={ROLE[m.role].hint}
                   >
                     <option value="admin">Admin</option>
@@ -234,7 +236,7 @@ export function AccessManager({
                     type="button"
                     className="btn btn-ghost btn-xs btn-square text-error"
                     disabled={pending}
-                    aria-label="Remover"
+                    aria-label={`Remover ${m.name ?? m.email}`}
                     onClick={async () => {
                       if ((await confirm({ title: `Remover ${m.name ?? m.email}?`, confirmLabel: "Remover", danger: true })) !== false)
                         act(() => removeMember(eventId, m.id));
@@ -276,13 +278,14 @@ function MesaRounds({ eventId, code, rounds }: { eventId: string; code: Code; ro
   };
   if (rounds.length < 2) return null;
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-[5.75rem]">
+    <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:pl-[5.75rem]" role="group" aria-label={`Rodadas da ${code.label}`}>
       <span className="text-[11px] text-base-content/50">{selected.size ? "Só avalia:" : "Avalia todas as rodadas · restringir:"}</span>
       {rounds.map((r) => (
         <button
           key={r.id}
           type="button"
           disabled={pending}
+          aria-pressed={selected.has(r.id)}
           onClick={() => toggle(r.id)}
           className={`btn btn-xs ${selected.has(r.id) ? "btn-secondary" : "btn-ghost border-base-300 font-normal"}`}
         >

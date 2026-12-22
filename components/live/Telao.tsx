@@ -1,9 +1,10 @@
 "use client";
 
 import "./tv-fonts";
+import "@/app/telao-a11y.css";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronUp, Expand, Lock, LogOut, Minimize, Search, Trophy, WifiOff } from "lucide-react";
+import { ChevronDown, ChevronUp, Expand, Lock, LogOut, Minimize, Pause, Play, Search, Trophy, WifiOff } from "lucide-react";
 import { useLiveEvent } from "@/hooks/useLiveEvent";
 import type { EventTheme } from "@/db/schema";
 import type { LiveActivity, LiveSnapshot } from "@/lib/live/live-types";
@@ -16,7 +17,7 @@ import {
   roundProgress,
   type RankingRow,
 } from "@/lib/competition/ranking";
-import { FONTS, fontCss, isVideo, numFontCss, resolveTvStyle, sanitizeTheme, type TvStyle } from "@/lib/live/themes";
+import { FONTS, fontCss, isVideo, numFontCss, readableOn, resolveTvStyle, sanitizeTheme, type TvStyle } from "@/lib/live/themes";
 import { Bracket } from "./Bracket";
 import { AllianceBoard } from "./AllianceBoard";
 import { CameraFeed, CameraMenu, useLocalCamera } from "./CameraFeed";
@@ -88,6 +89,9 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
   // A cena pode trocar o estilo da tabela sem mexer no tema.
   const style: TvStyle = scene?.layout === "ranking" && scene.board !== "theme" ? { ...baseStyle, layout: scene.board } : baseStyle;
   const [bg, accent, text] = theme.colors;
+  // Na prévia, o telão aparece dentro do hub, que já tem a sua <main>.
+  const Main = preview ? "div" : "main";
+  const onAccent = readableOn(accent, bg);
   const caps = FONTS.find((x) => x.id === style.font)?.caps;
 
   const ranking = useMemo(() => computeRanking(s.teams, s.rounds, s.scores, s.settings), [s]);
@@ -126,6 +130,10 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
     }));
   }, [s, ranking, quals, f]);
   const recentLines = useMemo(() => s.activity.map((a) => describe(a, f)).filter(Boolean), [s.activity, f]);
+  const latest = useMemo(() => {
+    const last = s.activity.reduce<LiveActivity | null>((m, a) => (!m || a.id > m.id ? a : m), null);
+    return last ? describe(last, f) : "";
+  }, [s.activity, f]);
   const currentProgress = current ? progress.find((p) => p.round.id === current.id) : null;
 
   /* --------------------------------------------------------- slides */
@@ -149,12 +157,22 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
   }, [s.scores]);
   const showTb = s.event.format === "obr";
 
+  /* ---------------------------------------------- pausar movimento */
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    const video = rootRef.current?.querySelector<HTMLVideoElement>("video[data-tv-bg]");
+    if (!video) return;
+    if (still || window.matchMedia("(prefers-reduced-motion: reduce)").matches) video.pause();
+    else void video.play().catch(() => undefined);
+  }, [still, theme.background]);
+
   const [slideIdx, setSlideIdx] = useState(0);
   useEffect(() => {
-    if (slides.length <= 1) return;
+    if (still || slides.length <= 1) return;
     const id = setInterval(() => setSlideIdx((i) => (i + 1) % slides.length), SLIDE_MS);
     return () => clearInterval(id);
-  }, [slides.length]);
+  }, [slides.length, still]);
   const activeSlide = slideIdx % slides.length;
   const slide = slides[activeSlide] ?? slides[0];
 
@@ -197,7 +215,16 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
           <CameraMenu pref={localCam} onChange={setLocalCam} />
         </span>
       )}
-      <button type="button" onClick={toggleFull} className="btn btn-ghost btn-sm btn-square text-current" aria-label="Tela cheia">
+      <button
+        type="button"
+        onClick={() => setStill((v) => !v)}
+        className="btn btn-ghost btn-sm btn-square text-current"
+        aria-label={still ? "Retomar movimento e troca de páginas" : "Pausar movimento e troca de páginas"}
+        title={still ? "Retomar" : "Pausar"}
+      >
+        {still ? <Play size={18} /> : <Pause size={18} />}
+      </button>
+      <button type="button" onClick={toggleFull} className="btn btn-ghost btn-sm btn-square text-current" aria-label={full ? "Sair da tela cheia" : "Tela cheia"}>
         {full ? <Minimize size={18} /> : <Expand size={18} />}
       </button>
       <Link href="/entrar" className="btn btn-ghost btn-sm btn-square text-current" aria-label="Sair">
@@ -212,6 +239,7 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
   const vars = {
     "--tv-bg": bg,
     "--tv-accent": accent,
+    "--tv-on-accent": onAccent,
     "--tv-text": text,
     "--tv-2": style.secondary,
     "--tv-font": fontCss(style.font),
@@ -236,6 +264,8 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
 
   return (
     <div
+      ref={rootRef}
+      data-still={still ? "" : undefined}
       className="tv-root relative isolate min-h-dvh overflow-hidden"
       style={vars}
       data-corners={style.corners}
@@ -246,7 +276,7 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
     >
       <Background theme={theme} style={style} />
 
-      <div className="relative z-10 mx-auto flex min-h-dvh max-w-[1680px] flex-col px-4 py-4 md:px-10 md:py-6">
+      <div className="relative z-10 mx-auto flex min-h-dvh max-w-[105rem] flex-col px-4 py-4 md:px-10 md:py-6">
         {/* ------------------------------------------------ topo */}
         <header className={`flex flex-wrap items-center gap-x-6 gap-y-3 ${flags.header ? "" : "md:hidden"}`}>
           {theme.logoUrl && (
@@ -255,7 +285,7 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
           )}
           <div className="order-first min-w-0 basis-full md:order-none md:basis-0 md:flex-1">
             <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] font-bold tracking-[0.2em] md:text-xs">
-              <span className="tv-r inline-flex items-center gap-1.5 px-2 py-1" style={{ background: accent, color: bg }}>
+              <span className="tv-r inline-flex items-center gap-1.5 px-2 py-1" style={{ background: accent, color: onAccent }}>
                 {s.event.status === "live" && <span className="live-dot" />}
                 {statusBadge}
               </span>
@@ -288,7 +318,7 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
             </div>
           )}
 
-          <div className={`ml-auto flex items-center gap-1 opacity-40 transition hover:opacity-100 md:ml-0 ${preview ? "hidden" : ""}`}>{controls}</div>
+          <div className={`ml-auto flex items-center gap-1 opacity-80 transition focus-within:opacity-100 hover:opacity-100 md:ml-0 ${preview ? "hidden" : ""}`}>{controls}</div>
         </header>
         {/* Cena sem cabeçalho: os controles do aparelho ficam num canto, quase invisíveis. */}
         {!flags.header && !preview && (
@@ -296,12 +326,12 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
         )}
 
         {!(camDesk && cam.layout === "full") && !(camScene && camAvailable && desktop) && (
-          <ScreenBanner message={s.settings.screenMessage} clockOffset={clockOffset} accent={accent} bg={bg} secondary={style.secondary} />
+          <ScreenBanner message={s.settings.screenMessage} clockOffset={clockOffset} accent={accent} bg={onAccent} secondary={style.secondary} />
         )}
 
         {/* ------------------------------------------ progresso */}
         {quals.length > 0 && (!scene || scene.layout === "ranking") && flags.header && (
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div role="region" aria-label="Progresso das rodadas" className="mt-5 flex flex-wrap gap-2">
             {progress.map((p) => {
               const active = current?.id === p.round.id;
               const pct = p.total ? (p.done / p.total) * 100 : 0;
@@ -319,21 +349,28 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
               );
             })}
             {playoffs.phase !== "off" && playoffs.phase !== "waiting" && (
-              <div className="tv-r px-3 py-1.5 font-mono text-[11px] font-bold tracking-wider md:text-xs" style={{ background: accent, color: bg }}>
+              <div className="tv-r px-3 py-1.5 font-mono text-[11px] font-bold tracking-wider md:text-xs" style={{ background: accent, color: onAccent }}>
                 PLAYOFFS · {playoffs.phase === "done" ? "ENCERRADOS" : playoffs.phase === "semifinal" ? "SEMIFINAL" : "FINAL"}
               </div>
             )}
           </div>
         )}
 
+        {/* Leitor de tela: só a novidade mais recente, sem repetir o letreiro. */}
+        {!preview && (
+          <p className="sr-only" role="status">
+            {latest}
+          </p>
+        )}
+
         {/* ------------------------------------------- conteúdo */}
-        <main className="mt-5 flex-1">
+        <Main id={preview ? undefined : "conteudo"} tabIndex={-1} className="mt-5 flex-1">
           {/* Câmera no celular: sempre no fluxo, acima da classificação. */}
           {camMobile && <div className="mb-5">{camFeed()}</div>}
           {camDesk && cam.layout === "full" ? (
             <div className="relative">
               {camFeed("mx-auto max-h-[calc(100dvh-16rem)]")}
-              <ScreenBanner message={s.settings.screenMessage} clockOffset={clockOffset} accent={accent} bg={bg} secondary={style.secondary} overlay />
+              <ScreenBanner message={s.settings.screenMessage} clockOffset={clockOffset} accent={accent} bg={onAccent} secondary={style.secondary} overlay />
             </div>
           ) : null}
           <div
@@ -354,6 +391,7 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
               medals={style.medals}
               showDetails={s.settings.showTeamDetails}
               highlight={s.settings.highlightLeader}
+              paused={still}
               rowsPerPage={Math.round(Math.max(5, s.settings.rowsPerPage) * (style.layout === "compact" ? 1.5 : 1))}
             />
           ) : (
@@ -448,7 +486,7 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
                     <div className="absolute inset-x-6 bottom-6">
                       <LowerThird rows={sceneRows} topN={scene.topN} medals={style.medals} label={cam.label ? cam.label.toUpperCase() : "CLASSIFICAÇÃO"} />
                     </div>
-                    <ScreenBanner message={s.settings.screenMessage} clockOffset={clockOffset} accent={accent} bg={bg} secondary={style.secondary} overlay />
+                    <ScreenBanner message={s.settings.screenMessage} clockOffset={clockOffset} accent={accent} bg={onAccent} secondary={style.secondary} overlay />
                   </div>
                 ) : (
                   <Waiting text={cam.enabled ? "Ative a câmera neste computador no menu de câmera (canto superior)." : "A câmera está desligada. Ligue em Telão › Câmera."} />
@@ -460,9 +498,9 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
               {camFeed("shadow-2xl")}
             </div>
           )}
-        </main>
+        </Main>
 
-        {flags.ticker && <Ticker items={s.activity} accent={accent} bg={bg} f={f} />}
+        {flags.ticker && <Ticker items={s.activity} accent={accent} onAccent={onAccent} bg={bg} text={text} f={f} />}
 
         {flags.qr && scene?.layout !== "title" && s.event.code && !preview && (
           <div className={`fixed bottom-24 z-20 ${camOn && cam.layout === "pip" && cam.corner === "br" ? "left-6" : "right-6"}`}>
@@ -501,7 +539,7 @@ function Background({ theme, style }: { theme: EventTheme; style: TvStyle }) {
       {theme.background ? (
         <>
           {isVideo(theme.background) ? (
-            <video className="absolute inset-0 size-full object-cover" src={theme.background} autoPlay loop muted playsInline />
+            <video className="absolute inset-0 size-full object-cover" data-tv-bg src={theme.background} autoPlay loop muted playsInline />
           ) : (
             <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${theme.background})` }} />
           )}
@@ -546,11 +584,18 @@ type BoardProps = {
 };
 
 function Score({ value, f }: { value: number | null | undefined; f: ScoreFormat }) {
-  if (value === undefined) return <span className="opacity-30">—</span>;
+  if (value === undefined)
+    return (
+      <span className="opacity-30">
+        <span aria-hidden>—</span>
+        <span className="sr-only">sem nota</span>
+      </span>
+    );
   if (value === null)
     return (
       <span className="inline-flex items-center gap-1 opacity-60" title="Nota revelada ao fim da rodada">
-        <Lock size={14} /> ✓
+        <Lock size={14} aria-hidden /> <span aria-hidden>✓</span>
+        <span className="sr-only">nota revelada ao fim da rodada</span>
       </span>
     );
   return <>{formatValue(value, f)}</>;
@@ -568,7 +613,7 @@ function RankBadge({ row, medals, highlight, size = "md" }: { row: { rank: numbe
         medal
           ? { background: medal.bg, color: medal.fg, boxShadow: "inset 0 -2px 0 rgb(0 0 0 / .18)" }
           : leader
-            ? { background: "var(--tv-accent)", color: "var(--tv-bg)" }
+            ? { background: "var(--tv-accent)", color: "var(--tv-on-accent, var(--tv-bg))" }
             : { background: "var(--tv-soft)" }
       }
     >
@@ -588,7 +633,8 @@ function Move({ delta }: { delta: number | undefined }) {
       title={up ? `Subiu ${delta}` : `Caiu ${-delta}`}
     >
       {up ? <ChevronUp size={16} strokeWidth={3} /> : <ChevronDown size={16} strokeWidth={3} />}
-      {Math.abs(delta)}
+      <span aria-hidden>{Math.abs(delta)}</span>
+      <span className="sr-only">{up ? `subiu ${delta}` : `caiu ${-delta}`}</span>
     </span>
   );
 }
@@ -632,17 +678,20 @@ function TableBoard({ rows, rounds, mode, f, tb, highlight, flashed, showDetails
   return (
     <div className="tv-panel tv-r-xl overflow-hidden">
       <table className="w-full border-collapse text-left">
+        <caption className="sr-only">Classificação</caption>
         <thead>
-          <tr className="font-mono text-xs font-bold tracking-[0.18em]" style={{ background: "var(--tv-accent)", color: "var(--tv-bg)" }}>
-            <th className={`w-16 px-3 text-center lg:w-24 lg:px-6 ${compact ? "py-2" : "py-3"}`}>#</th>
-            <th className="px-3 lg:px-4">EQUIPE</th>
+          <tr className="font-mono text-xs font-bold tracking-[0.18em]" style={{ background: "var(--tv-accent)", color: "var(--tv-on-accent, var(--tv-bg))" }}>
+            <th className={`w-16 px-3 text-center lg:w-24 lg:px-6 ${compact ? "py-2" : "py-3"}`} scope="col" aria-label="Posição">
+              #
+            </th>
+            <th scope="col" className="px-3 lg:px-4">EQUIPE</th>
             {rounds.map((r) => (
-              <th key={r.id} className="w-20 whitespace-nowrap px-2 text-center lg:w-32 lg:px-4">
+              <th scope="col" key={r.id} className="w-20 whitespace-nowrap px-2 text-center lg:w-32 lg:px-4">
                 <RoundLabel name={r.name} />
                 {r.arena && <span className="block text-[10px] opacity-70">{r.arena.toUpperCase()}</span>}
               </th>
             ))}
-            <th className="w-28 whitespace-nowrap px-3 text-right lg:w-44 lg:px-6">{bestLabel(f, mode)}</th>
+            <th scope="col" className="w-28 whitespace-nowrap px-3 text-right lg:w-44 lg:px-6">{bestLabel(f, mode)}</th>
           </tr>
         </thead>
         <tbody ref={ref}>
@@ -695,7 +744,7 @@ function CardsBoard({ rows, rounds, mode, f, tb, highlight, flashed, showDetails
   const ref = useFlip<HTMLOListElement>(rows, animate);
   return (
     <div>
-      <div className="mb-2 flex items-center gap-4 px-5 font-mono text-[11px] font-bold tracking-[0.18em] opacity-55">
+      <div aria-hidden className="mb-2 flex items-center gap-4 px-5 font-mono text-[11px] font-bold tracking-[0.18em] opacity-55">
         <span className="w-[5.5rem]">#</span>
         <span className="flex-1">EQUIPE</span>
         {rounds.map((r) => (
@@ -735,6 +784,7 @@ function CardsBoard({ rows, rounds, mode, f, tb, highlight, flashed, showDetails
                     className="tv-r tv-num w-24 py-0.5 text-center text-lg"
                     style={{ background: best ? "color-mix(in oklab, var(--tv-accent) 22%, transparent)" : "var(--tv-soft)" }}
                   >
+                    <span className="sr-only">{r.name}: </span>
                     <Score value={v} f={f} />
                     {tb && typeof tb(row.team.id, r.id) === "number" && (
                       <span className="block text-[10px] leading-tight opacity-55">{formatClockTime(tb(row.team.id, r.id) as number)}</span>
@@ -850,7 +900,9 @@ function MobileList({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Encontre sua equipe"
-          className="w-full bg-transparent text-base outline-none placeholder:text-current/40"
+          aria-label="Encontre sua equipe"
+          type="search"
+          className="min-h-6 w-full bg-transparent text-base outline-none placeholder:text-current/75"
         />
       </label>
       {pinned && !q && (
@@ -867,29 +919,40 @@ function MobileList({
           return (
             <li
               key={row.team.id}
-              onClick={() => pick(row.team.id)}
-              className={`tv-panel tv-r-lg p-3 ${flashed.has(row.team.id) ? "tv-flash" : ""}`}
+              className={`tv-panel tv-r-lg ${flashed.has(row.team.id) ? "tv-flash" : ""}`}
               style={leader ? { borderColor: "var(--tv-accent)" } : undefined}
             >
-              <div className="flex items-center gap-3">
+              <button
+                type="button"
+                aria-pressed={mine === row.team.id}
+                onClick={() => pick(row.team.id)}
+                className="block w-full cursor-pointer p-3 text-left focus-visible:outline-current!"
+              >
+              <span className="flex items-center gap-3">
                 <RankBadge row={row} medals={medals} highlight={highlight} size="sm" />
-                <span className="tv-display flex-1 truncate font-bold">{row.team.name}</span>
-                {mine === row.team.id && <span className="text-xs opacity-60">★</span>}
+                <span className="tv-display min-w-0 flex-1 break-words font-bold">{row.team.name}</span>
+                {mine === row.team.id && <span aria-hidden className="text-xs opacity-60">★</span>}
                 <span className="tv-num text-xl font-black">{row.evaluated ? formatValue(row.score, f) : "—"}</span>
-              </div>
+              </span>
               {/* Nomes curtos (R1, R2…) e cada nota inteira numa linha: nada de "Round 1:" quebrando no meio. */}
-              <div className="tv-num mt-2 flex flex-wrap gap-x-3 gap-y-1 pl-11 text-xs">
+              <span className="tv-num mt-2 flex flex-wrap gap-x-3 gap-y-1 pl-11 text-xs">
                 {rounds.map((r) => (
                   <span key={r.id} className="whitespace-nowrap" title={r.name}>
                     <span className="opacity-50">{r.name.replace(/^Round\s*/i, "R").replace(/^Rodada\s*/i, "R")}</span>{" "}
                     <span className="opacity-80"><Score value={row.byRound[r.id]} f={f} /></span>
                   </span>
                 ))}
-              </div>
+              </span>
+              </button>
             </li>
           );
         })}
       </ol>
+      {!filtered.length && (
+        <p className="mt-6 text-center text-sm" role="status">
+          Nenhuma equipe com esse nome.
+        </p>
+      )}
       <p className="mt-3 text-center text-xs opacity-50">Toque numa equipe para fixá-la no topo.</p>
     </div>
   );
@@ -921,7 +984,7 @@ function Podium({ rows, champion, f, medals }: { rows: RankingRow[]; champion?: 
                   medal
                     ? { background: medal.bg, color: medal.fg }
                     : idx === 0
-                      ? { background: "var(--tv-accent)", color: "var(--tv-bg)" }
+                      ? { background: "var(--tv-accent)", color: "var(--tv-on-accent, var(--tv-bg))" }
                       : { background: "color-mix(in oklab, currentColor 12%, transparent)" }
                 }
               >
@@ -953,26 +1016,26 @@ function describe(a: LiveActivity, f: ScoreFormat) {
   }
 }
 
-function Ticker({ items, accent, bg, f }: { items: LiveActivity[]; accent: string; bg: string; f: ScoreFormat }) {
+function Ticker({ items, accent, onAccent, bg, text, f }: { items: LiveActivity[]; accent: string; onAccent: string; bg: string; text: string; f: ScoreFormat }) {
   const lines = items.map((a) => describe(a, f)).filter(Boolean).slice(0, 10);
   if (!lines.length) return null;
   const doubled = [...lines, ...lines];
   return (
-    <div className="tv-r-lg mt-5 flex items-center overflow-hidden" style={{ background: accent, color: bg }}>
-      <span className="z-10 flex shrink-0 items-center gap-2 px-4 py-2.5 font-mono text-xs font-black tracking-[0.2em]" style={{ background: bg, color: accent }}>
-        <span className="live-dot" /> AGORA
+    <section aria-label="Últimos resultados" className="tv-r-lg mt-5 flex items-center overflow-hidden" style={{ background: accent, color: onAccent }}>
+      <span className="z-10 flex shrink-0 items-center gap-2 px-4 py-2.5 font-mono text-xs font-black tracking-[0.2em]" style={{ background: bg, color: text }}>
+        <span className="live-dot" style={{ color: accent }} /> AGORA
       </span>
-      <div className="min-w-0 flex-1 overflow-hidden py-2.5">
+      <div tabIndex={0} className="ticker-window min-w-0 flex-1 overflow-hidden py-2.5">
         <div className="ticker-track font-semibold" style={{ ["--ticker-speed" as string]: `${Math.max(20, lines.length * 7)}s` }}>
           {doubled.map((l, i) => (
-            <span key={i} className="flex items-center gap-3">
+            <span key={i} aria-hidden={i >= lines.length || undefined} className="flex items-center gap-3">
               <span className="size-1.5 rotate-45 bg-current opacity-60" />
               {l}
             </span>
           ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -983,7 +1046,7 @@ function ExtraBoard({ snapshot: s, roundId, medals }: { snapshot: LiveSnapshot; 
   const ef = round.extra.scoring;
   return (
     <div className="tv-panel tv-r-xl overflow-hidden">
-      <div className="flex items-center justify-between px-6 py-4" style={{ background: "var(--tv-accent)", color: "var(--tv-bg)" }}>
+      <div className="flex items-center justify-between px-6 py-4" style={{ background: "var(--tv-accent)", color: "var(--tv-on-accent, var(--tv-bg))" }}>
         <span className="font-mono text-xs font-bold tracking-[0.2em]">DESAFIO EXTRA · RANKING PRÓPRIO</span>
         <span className="tv-display text-2xl font-black">{round.extra.name}</span>
       </div>
@@ -1191,7 +1254,7 @@ function Celebration({
   const p = item.payload;
   const value = useCountUp(p.points ?? null, motion === "full");
   return (
-    <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center overflow-hidden" style={{ background: "color-mix(in oklab, black 50%, transparent)" }} role="status">
+    <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center overflow-hidden" style={{ background: "color-mix(in oklab, black 50%, transparent)" }} aria-hidden>
       {motion === "full" && <div className="tv-rays" />}
       {bits.map((b, i) => (
         <span

@@ -66,6 +66,7 @@ export function CameraSettingsPanel({ eventId, initial }: { eventId: string; ini
             <button
               key={id}
               type="button"
+              aria-pressed={cam.source === id}
               onClick={() => set({ source: id })}
               className={`rounded-tl-xl rounded-br-xl border-2 p-3 text-left transition ${cam.source === id ? "border-primary bg-primary/5" : "border-base-300 hover:border-base-content/30"}`}
             >
@@ -107,6 +108,7 @@ export function CameraSettingsPanel({ eventId, initial }: { eventId: string; ini
             <button
               key={l.id}
               type="button"
+              aria-pressed={cam.layout === l.id}
               onClick={() => set({ layout: l.id })}
               className={`rounded-tl-xl rounded-br-xl border-2 p-3 text-left transition ${cam.layout === l.id ? "border-primary bg-primary/5" : "border-base-300 hover:border-base-content/30"}`}
             >

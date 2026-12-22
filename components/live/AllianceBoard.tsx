@@ -25,12 +25,15 @@ export function AllianceBoard({
   showDetails,
   highlight,
   rowsPerPage,
+  paused = false,
 }: {
   snapshot: LiveSnapshot;
   medals: boolean;
   showDetails: boolean;
   highlight: boolean;
   rowsPerPage: number;
+  /** Para a troca automática de páginas. */
+  paused?: boolean;
 }) {
   const cfg = s.alliance!.config;
   const versus = cfg.mode === "versus";
@@ -54,10 +57,10 @@ export function AllianceBoard({
   }, [pages, s.matches.length]);
   const [idx, setIdx] = useState(0);
   useEffect(() => {
-    if (slides.length <= 1) return;
+    if (paused || slides.length <= 1) return;
     const id = setInterval(() => setIdx((i) => (i + 1) % slides.length), SLIDE_MS);
     return () => clearInterval(id);
-  }, [slides.length]);
+  }, [slides.length, paused]);
   const slide = slides[idx % slides.length] ?? { kind: "ranking", page: 0 };
 
   const primary = cfg.rankBy === "score_avg" ? "MÉDIA" : cfg.rankBy === "rp_total" ? "RP" : "RS";
@@ -153,7 +156,7 @@ function Side({ color, slots, teamOf, big = false }: { color: string; slots: Liv
       {slots.map((x) => {
         const t = teamOf.get(x.teamId);
         return (
-          <p key={x.teamId} className={`truncate font-bold ${big ? "text-2xl" : "text-base"}`}>
+          <p key={x.teamId} className={`break-words font-bold md:truncate ${big ? "text-2xl" : "text-base"}`}>
             {t?.number && <span className="tv-num mr-2 text-sm opacity-60">{t.number}</span>}
             {t?.name ?? "?"}
             {x.surrogate && <span className="ml-1 text-xs opacity-50">*</span>}
@@ -175,7 +178,7 @@ function MatchCard({ match: m, teamOf, versus, title, big = false }: { match: Li
         <p className="font-mono text-xs font-bold tracking-[0.2em] opacity-60">{title}</p>
         <p className="tv-num text-2xl font-black md:text-4xl">Q{m.number}</p>
       </div>
-      <div className={`mt-4 grid items-center gap-4 ${versus ? "grid-cols-[1fr_auto_1fr]" : ""}`}>
+      <div className={`mt-4 grid items-center gap-4 ${versus ? "md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" : ""}`}>
         <div>
           <Side color={RED} slots={m.red} teamOf={teamOf} big={big} />
           {r && (
@@ -185,9 +188,9 @@ function MatchCard({ match: m, teamOf, versus, title, big = false }: { match: Li
           )}
           {r && r.red.bonus.length > 0 && <p className="mt-1 text-xs opacity-70">+ {r.red.bonus.join(" · ")}</p>}
         </div>
-        {versus && <span className="text-2xl font-black opacity-40">×</span>}
+        {versus && <span aria-hidden className="text-center text-2xl font-black opacity-40">×</span>}
         {versus && (
-          <div className="text-right">
+          <div className="md:text-right">
             <Side color={BLUE} slots={m.blue} teamOf={teamOf} big={big} />
             {r && (
               <p className={`tv-num mt-2 font-black ${big ? "text-7xl 2xl:text-8xl" : "text-5xl"}`} style={{ color: BLUE }}>
@@ -199,7 +202,7 @@ function MatchCard({ match: m, teamOf, versus, title, big = false }: { match: Li
         )}
       </div>
       {winner && (
-        <p className="mt-4 text-center font-mono text-sm font-bold tracking-[0.2em]" style={{ color: winner === "red" ? RED : winner === "blue" ? BLUE : undefined }}>
+        <p className="mt-4 text-center font-mono text-sm font-bold tracking-[0.2em]" style={{ color: winner === "tie" ? undefined : `color-mix(in oklab, ${winner === "red" ? RED : BLUE} 55%, var(--tv-text))` }}>
           {winner === "tie" ? "EMPATE" : `VITÓRIA DA ALIANÇA ${winner === "red" ? "VERMELHA" : "AZUL"}`}
         </p>
       )}
@@ -232,18 +235,19 @@ function RankingTable({
   return (
     <div className="tv-panel tv-r-xl overflow-hidden">
       <table className="w-full border-collapse text-left">
+        <caption className="sr-only">Classificação</caption>
         <thead>
-          <tr className="font-mono text-[10px] font-bold tracking-[0.18em] md:text-xs" style={{ background: "var(--tv-accent)", color: "var(--tv-bg)" }}>
-            <th className="w-16 px-3 py-3 text-center md:w-24">#</th>
-            <th className="px-3">EQUIPE</th>
-            {versus && <th className="w-28 px-3 text-center">V-D-E</th>}
+          <tr className="font-mono text-[10px] font-bold tracking-[0.18em] md:text-xs" style={{ background: "var(--tv-accent)", color: "var(--tv-on-accent, var(--tv-bg))" }}>
+            <th scope="col" aria-label="Posição" className="w-12 px-2 py-3 text-center md:w-24 md:px-3">#</th>
+            <th scope="col" className="px-3">EQUIPE</th>
+            {versus && <th scope="col" aria-label="Vitórias, derrotas e empates" className="w-20 px-2 text-center md:w-28 md:px-3">V-D-E</th>}
             {tbs.map((t) => (
-              <th key={t} className="hidden w-36 px-3 text-center lg:table-cell">
+              <th scope="col" key={t} className="hidden w-36 px-3 text-center lg:table-cell">
                 {tiebreakerLabel(t).toUpperCase()}
               </th>
             ))}
-            <th className="w-16 px-3 text-center">J</th>
-            <th className="w-28 px-4 text-right md:w-36">{primary}</th>
+            <th scope="col" aria-label="Jogos" className="hidden w-16 px-3 text-center min-[420px]:table-cell">J</th>
+            <th scope="col" className="w-20 px-3 text-right md:w-36 md:px-4">{primary}</th>
           </tr>
         </thead>
         <tbody>
@@ -269,7 +273,7 @@ function RankingTable({
                   </span>
                 </td>
                 <td className={`px-3 ${py}`}>
-                  <p className={`tv-display truncate font-bold ${compact ? "text-base" : "text-xl 2xl:text-2xl"}`}>{r.team.name}</p>
+                  <p className={`tv-display break-words font-bold md:truncate ${compact ? "text-base" : "text-xl 2xl:text-2xl"}`}>{r.team.name}</p>
                   {showDetails && (r.team.number || r.team.organization) && (
                     <p className="truncate text-xs opacity-60">{[r.team.number, r.team.organization].filter(Boolean).join(" · ")}</p>
                   )}
@@ -284,7 +288,7 @@ function RankingTable({
                     {r.played ? r.tb[k] : "—"}
                   </td>
                 ))}
-                <td className={`tv-num px-3 ${py} text-center opacity-70`}>{r.played}</td>
+                <td className={`tv-num hidden px-3 ${py} text-center opacity-70 min-[420px]:table-cell`}>{r.played}</td>
                 <td className={`tv-num px-4 ${py} text-right font-black ${compact ? "text-xl" : "text-3xl"}`}>{r.played ? r.score : "—"}</td>
               </tr>
             );

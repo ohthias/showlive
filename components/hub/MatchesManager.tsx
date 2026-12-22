@@ -89,7 +89,7 @@ export function MatchesManager({ initial, challenge, isAdmin }: { initial: LiveS
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-3">
         <Stat label="Partidas" value={counts.total} />
         <Stat label="Com resultado" value={counts.final} />
         <Stat label="Aguardando aprovação" value={counts.pending} />
@@ -97,10 +97,10 @@ export function MatchesManager({ initial, challenge, isAdmin }: { initial: LiveS
 
       {isAdmin && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={`btn btn-sm ${showGen ? "btn-neutral" : "btn-outline"}`} onClick={() => setShowGen((v) => !v)}>
+          <button type="button" className={`btn btn-sm ${showGen ? "btn-neutral" : "btn-outline"}`} aria-expanded={showGen} onClick={() => setShowGen((v) => !v)}>
             <Wand2 size={15} /> Gerar cronograma <ChevronDown size={14} className={showGen ? "rotate-180" : ""} />
           </button>
-          <button type="button" className={`btn btn-sm ${showAdd ? "btn-neutral" : "btn-outline"}`} onClick={() => setShowAdd((v) => !v)}>
+          <button type="button" className={`btn btn-sm ${showAdd ? "btn-neutral" : "btn-outline"}`} aria-expanded={showAdd} onClick={() => setShowAdd((v) => !v)}>
             <Plus size={15} /> Partida avulsa
           </button>
           <div className="flex-1" />
@@ -169,14 +169,14 @@ export function MatchesManager({ initial, challenge, isAdmin }: { initial: LiveS
         >
           <ul className="divide-y divide-base-300">
             {pendingList.map((m) => (
-              <li key={m.id} className="flex items-center gap-3 py-2 text-sm">
+              <li key={m.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
                 <span className="w-12 font-mono font-bold">Q{m.number}</span>
                 <ScoreText m={m} versus={versus} />
                 <span className="flex-1 text-xs text-base-content/55">{m.by}</span>
-                <button type="button" className="btn btn-xs btn-outline" onClick={() => setEditing(m.id)}>
+                <button type="button" className="btn btn-xs btn-outline" aria-label={`Conferir Q${m.number}`} onClick={() => setEditing(m.id)}>
                   <Pencil size={12} /> Conferir
                 </button>
-                <button type="button" className="btn btn-xs btn-primary" disabled={pending} onClick={() => act(() => approveMatches(s.event.id, [m.id]))}>
+                <button type="button" className="btn btn-xs btn-primary" disabled={pending} onClick={() => act(() => approveMatches(s.event.id, [m.id]))} aria-label={`Aprovar Q${m.number}`}>
                   <Check size={12} /> Aprovar
                 </button>
               </li>
@@ -191,7 +191,7 @@ export function MatchesManager({ initial, challenge, isAdmin }: { initial: LiveS
           title="Cronograma e resultados"
           action={
             <div className="flex gap-2">
-              <select className="select select-bordered select-sm" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filtrar">
+              <select className="select select-bordered select-sm" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Filtrar partidas">
                 <option value="all">Todas</option>
                 <option value="scheduled">Sem resultado</option>
                 <option value="pending">Aguardando aprovação</option>
@@ -241,20 +241,20 @@ export function MatchesManager({ initial, challenge, isAdmin }: { initial: LiveS
         </Panel>
 
         <Panel kicker="/ CLASSIFICAÇÃO" title={RANK_BY_LABELS[cfg.rankBy]}>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Classificação" tabIndex={0}>
             <table className="table table-sm">
               <thead>
                 <tr>
-                  <th>#</th>
-                  <th>Equipe</th>
-                  {versus && <th className="text-right">V-D-E</th>}
-                  <th className="text-right">{cfg.rankBy === "score_avg" ? "Média" : cfg.rankBy === "rp_total" ? "RP" : "RS"}</th>
+                  <th scope="col" aria-label="Posição">#</th>
+                  <th scope="col">Equipe</th>
+                  {versus && <th scope="col" aria-label="Vitórias, derrotas e empates" className="text-right">V-D-E</th>}
+                  <th scope="col" className="text-right">{cfg.rankBy === "score_avg" ? "Média" : cfg.rankBy === "rp_total" ? "RP" : "RS"}</th>
                   {cfg.tiebreakers.map((t) => (
-                    <th key={t} className="text-right" title={tiebreakerLabel(t)}>
+                    <th scope="col" key={t} className="text-right" title={tiebreakerLabel(t)}>
                       {tiebreakerLabel(t).replace("Média no ", "")}
                     </th>
                   ))}
-                  <th className="text-right">J</th>
+                  <th scope="col" aria-label="Jogos" className="text-right">J</th>
                 </tr>
               </thead>
               <tbody>
@@ -419,8 +419,8 @@ function MatchTeamsForm({
           <select
             value={v}
             onChange={(e) => set(values.map((x, j) => (j === i ? e.target.value : x)))}
-            className="select select-bordered select-sm flex-1"
-            aria-label={`Equipe ${i + 1}`}
+            className="select select-bordered select-sm min-w-0 flex-1"
+            aria-label={`Equipe ${i + 1} da aliança ${color === "red" ? "vermelha" : "azul"}`}
           >
             <option value="">Equipe…</option>
             {sorted.map((t) => (
@@ -434,6 +434,7 @@ function MatchTeamsForm({
             <input
               type="checkbox"
               className="checkbox checkbox-xs"
+              aria-label="Surrogate: não conta para esta equipe"
               checked={!!v && surrogates.includes(v)}
               disabled={!v}
               onChange={(e) => setSurrogates((s) => (e.target.checked ? [...s, v] : s.filter((x) => x !== v)))}
@@ -459,7 +460,7 @@ function MatchTeamsForm({
       </div>
       <div className="flex flex-wrap items-end gap-2">
         <input type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} className="input input-bordered input-sm" aria-label="Horário" />
-        <input value={field} onChange={(e) => setField(e.target.value)} placeholder="Campo" maxLength={30} className="input input-bordered input-sm w-28" />
+        <input value={field} onChange={(e) => setField(e.target.value)} placeholder="Campo" aria-label="Campo" maxLength={30} className="input input-bordered input-sm w-28" />
         <div className="flex-1" />
         <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
           Cancelar
@@ -497,7 +498,7 @@ function MatchRow({
   const confirm = useConfirm();
   const names = (slots: LiveMatch["red"]) =>
     slots.map((x) => (
-      <span key={x.teamId} className="block truncate">
+      <span key={x.teamId} className="block break-words">
         {teamOf.get(x.teamId)?.number && <span className="mr-1 font-mono text-[10px] opacity-60">{teamOf.get(x.teamId)?.number}</span>}
         {teamOf.get(x.teamId)?.name ?? "?"}
         {x.surrogate && <span className="ml-1 text-[9px] uppercase opacity-60">surr.</span>}
@@ -535,11 +536,11 @@ function MatchRow({
         <p className="font-mono text-[11px] text-base-content/55">{m.at ? timeFmt.format(m.at) : ""}</p>
         {m.field && <p className="text-[10px] text-base-content/50">{m.field}</p>}
       </div>
-      <div className={`grid min-w-0 flex-1 gap-2 text-sm ${versus ? "grid-cols-2" : ""}`}>
+      <div className={`order-last grid min-w-0 basis-full gap-2 text-sm sm:order-none sm:flex-1 sm:basis-0 ${versus ? "grid-cols-2" : ""}`}>
         <div className="min-w-0 border-l-4 border-error pl-2">{names(m.red)}</div>
         {versus && <div className="min-w-0 border-l-4 border-info pl-2">{names(m.blue)}</div>}
       </div>
-      <div className="w-24 text-right">
+      <div className="ml-auto w-24 text-right">
         <ScoreText m={m} versus={versus} />
         {m.status === "pending" && <Tag className="mt-1 border-warning/50">AGUARDANDO</Tag>}
         {m.result && (m.result.red.bonus.length > 0 || (m.result.blue?.bonus.length ?? 0) > 0) && (
@@ -547,7 +548,7 @@ function MatchRow({
         )}
       </div>
       <div className="flex gap-1">
-        <button type="button" className="btn btn-xs btn-outline" onClick={onEditResult} title={m.result ? "Corrigir resultado" : "Lançar resultado"}>
+        <button type="button" className="btn btn-xs btn-outline" aria-label={`${m.result ? "Corrigir" : "Lançar"} resultado da Q${m.number}`} onClick={onEditResult} title={m.result ? "Corrigir resultado" : "Lançar resultado"}>
           <Pencil size={12} /> {m.result ? "Corrigir" : "Lançar"}
         </button>
         {m.result && (
@@ -555,6 +556,7 @@ function MatchRow({
             type="button"
             className="btn btn-xs btn-ghost"
             title="Anular resultado (a partida será repetida)"
+            aria-label={`Anular resultado da Q${m.number}`}
             onClick={async () => {
               const ok = await confirm({ title: `Anular o resultado da Q${m.number}?`, message: "A partida volta para a fila da mesa.", confirmLabel: "Anular", danger: true });
               if (ok !== false)
@@ -686,11 +688,12 @@ function ResultEditor({
       ) : (
         <>
           {versus && (
-            <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Aliança">
               {(["red", "blue"] as const).map((sd) => (
                 <button
                   key={sd}
                   type="button"
+                  aria-pressed={side === sd}
                   onClick={() => setSide(sd)}
                   className={`btn btn-sm ${side === sd ? (sd === "red" ? "btn-error" : "btn-info") : "btn-outline"}`}
                 >
@@ -702,7 +705,7 @@ function ResultEditor({
           <ul className="mt-3 space-y-1">
             {slots.map((x) => (
               <li key={x.teamId} className="flex items-center gap-2 text-sm">
-                <span className="flex-1 truncate">{teamOf.get(x.teamId)?.name ?? "?"}</span>
+                <span className="min-w-0 flex-1 break-words">{teamOf.get(x.teamId)?.name ?? "?"}</span>
                 <select
                   value={flags[x.teamId] ?? ""}
                   onChange={(e) =>
@@ -713,6 +716,7 @@ function ResultEditor({
                       return next;
                     })
                   }
+                  aria-label={`Situação de ${teamOf.get(x.teamId)?.name ?? "equipe"}`}
                   className="select select-bordered select-xs"
                 >
                   <option value="">Jogou</option>

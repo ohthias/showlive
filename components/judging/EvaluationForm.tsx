@@ -8,6 +8,7 @@ import { saveEvaluation, setSessionStatus } from "@/app/actions/judging";
 import { cornerBtn, Tag } from "@/components/ui/brand";
 import { useConfirm } from "@/components/ui/Confirm";
 import { useToast } from "@/components/ui/Toast";
+import { arrowNav } from "@/lib/a11y/keyboard";
 import { allCriteria, scoreRubric, submitProblems } from "@/lib/judging/rubric";
 import type {
   EvaluationComments,
@@ -118,6 +119,7 @@ export function EvaluationForm({
         setProblems(new Set(p.map((x) => x.criterionId ?? "__feedback")));
         const first = p[0].criterionId ? document.getElementById(`crit-${p[0].criterionId}`) : document.getElementById("feedback");
         first?.scrollIntoView({ behavior: "smooth", block: "center" });
+        first?.querySelector<HTMLElement>("textarea:not(:disabled), [aria-pressed]")?.focus({ preventScroll: true });
         return addToast(`${p.length} pendência(s): ${p[0].message}`, "warning", 5000);
       }
     }
@@ -166,7 +168,7 @@ export function EvaluationForm({
         </Link>
         <div className="min-w-0 flex-1">
           <p className="kicker">/ SESSÃO DE AVALIAÇÃO</p>
-          <h1 className="truncate text-2xl font-bold tracking-tight">
+          <h1 className="break-words text-2xl font-bold tracking-tight">
             {session.teamNumber && <span className="mr-2 font-mono text-base-content/50">#{session.teamNumber}</span>}
             {session.teamName}
           </h1>
@@ -205,7 +207,7 @@ export function EvaluationForm({
         <p className="mt-8 text-sm text-base-content/60">Nenhuma rubrica configurada para esta sala. Fale com a organização.</p>
       ) : (
         <>
-          <div role="tablist" className="mt-5 flex gap-1 overflow-x-auto border-b border-base-300">
+          <div role="tablist" aria-label="Rubricas" onKeyDown={arrowNav} className="mt-5 flex gap-1 overflow-x-auto border-b border-base-300">
             {rubrics.map((r) => {
               const d = drafts[r.id];
               const s = scoreRubric(r.definition, d.scores);
@@ -225,17 +227,22 @@ export function EvaluationForm({
                 >
                   {d.status === "submitted" && !d.dirty ? <CheckCircle2 size={15} className="text-success" /> : null}
                   {r.name}
+                  {d.status === "submitted" && !d.dirty && <span className="sr-only">(enviada)</span>}
                   <span className="font-mono text-[10px] text-base-content/45">
                     {s.answered}/{s.criteria}
                   </span>
-                  {d.dirty && <span className="size-1.5 rounded-full bg-warning" title="Alterações não salvas" />}
+                  {d.dirty && (
+                    <span className="size-1.5 rounded-full bg-warning" title="Alterações não salvas">
+                      <span className="sr-only">Alterações não salvas</span>
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
 
           {rubric && draft && (
-            <div className="mt-5 space-y-6">
+            <div role="tabpanel" aria-label={rubric.name} className="mt-5 space-y-6">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 {rubric.description && <p className="flex-1 text-base-content/65">{rubric.description}</p>}
                 {draft.status === "submitted" && (
@@ -291,6 +298,7 @@ export function EvaluationForm({
                 className={`rounded-tl-2xl rounded-br-2xl border bg-base-100 p-4 ${problems.has("__feedback") ? "border-error" : "border-base-300"}`}
               >
                 <h2 className="kicker mb-3">/ RETORNO PARA A EQUIPE {rubric.definition.requireFeedback ? "· OBRIGATÓRIO" : "· OPCIONAL"}</h2>
+                {problems.has("__feedback") && <p className="mb-3 text-sm font-medium text-error">Preencha o retorno para a equipe antes de enviar.</p>}
                 <div className="grid gap-3 md:grid-cols-2">
                   <label className="block">
                     <span className="text-sm font-medium">Pontos fortes</span>
@@ -322,7 +330,7 @@ export function EvaluationForm({
       )}
 
       {rubric && draft && score && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-base-300 bg-base-100/95 backdrop-blur">
+        <div data-action-bar role="region" aria-label="Envio da ficha" className="fixed inset-x-0 bottom-0 z-30 border-t border-base-300 bg-base-100/95 backdrop-blur">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs text-base-content/55">{rubric.name}</p>
@@ -330,7 +338,7 @@ export function EvaluationForm({
                 <b className="text-lg">{score.total.toLocaleString("pt-BR")}</b> / {score.max.toLocaleString("pt-BR")} · {pct(score.percent)} ·{" "}
                 {score.answered}/{score.criteria} critérios
               </p>
-              <progress className="progress progress-primary mt-1 h-1.5 w-full max-w-xs" value={score.answered} max={score.criteria} />
+              <progress aria-label="Critérios respondidos" className="progress progress-primary mt-1 h-1.5 w-full max-w-xs" value={score.answered} max={score.criteria} />
             </div>
             {canEdit && (
               <>
@@ -413,20 +421,27 @@ function CriterionCard({
   return (
     <div
       id={id}
+      role="group"
+      aria-labelledby={`${id}-titulo`}
       className={`scroll-mt-24 rounded-tl-2xl rounded-br-2xl border bg-base-100 p-4 transition ${
         flagged ? "border-error ring-2 ring-error/20" : typeof value === "number" ? "border-base-content/25" : "border-base-300"
       }`}
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="font-bold">
+          <h3 id={`${id}-titulo`} className="break-words font-bold">
             {label}
             {weight !== undefined && weight !== 1 && <span className="ml-2 font-mono text-xs text-base-content/50">peso {weight}</span>}
-          </p>
+          </h3>
           {description && <p className="mt-0.5 text-sm text-base-content/60">{description}</p>}
+          {flagged && (
+            <p className="mt-1 text-sm font-medium text-error">
+              {typeof value === "number" ? "Falta justificar o nível escolhido." : "Escolha um nível para este critério."}
+            </p>
+          )}
         </div>
         {!needsComment && (
-          <button type="button" className="btn btn-ghost btn-xs" onClick={() => setShowComment((v) => !v)} disabled={disabled && !comment}>
+          <button type="button" className="btn btn-ghost btn-sm" aria-expanded={open} onClick={() => setShowComment((v) => !v)} disabled={disabled && !comment}>
             <MessageSquarePlus size={13} /> Comentário
           </button>
         )}
@@ -434,7 +449,7 @@ function CriterionCard({
 
       <div
         className={`mt-3 grid gap-2 ${
-          hasHints ? "grid-cols-1 md:grid-cols-[repeat(var(--cols),minmax(0,1fr))]" : "grid-cols-[repeat(var(--cols),minmax(0,1fr))]"
+          hasHints ? "grid-cols-1 md:grid-cols-[repeat(var(--cols),minmax(0,1fr))]" : "grid-cols-2 sm:grid-cols-[repeat(var(--cols),minmax(0,1fr))]"
         }`}
         style={cols}
       >
@@ -455,7 +470,7 @@ function CriterionCard({
             >
               <span className="flex w-full items-baseline gap-1.5">
                 <span className="font-mono text-lg font-black leading-none">{l.value}</span>
-                <span className="truncate text-xs font-bold">{l.label}</span>
+                <span className="min-w-0 break-words text-xs font-bold">{l.label}</span>
               </span>
               {hasHints && hints?.[i] && (
                 <span className={`text-xs leading-snug ${selected ? "text-primary-content/90" : "text-base-content/60"}`}>{hints[i]}</span>

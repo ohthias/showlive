@@ -7,6 +7,7 @@ import { deleteExtraChallenge, saveArenas } from "@/app/actions/challenges";
 import { cornerBtn, EmptyState, Panel } from "@/components/ui/brand";
 import { useConfirm } from "@/components/ui/Confirm";
 import { useToast } from "@/components/ui/Toast";
+import { arrowNav } from "@/lib/a11y/keyboard";
 import { CHALLENGE_TYPES } from "@/lib/competition/challenge";
 import { arenaMaxScore, HAZARDS, type ObrArena, type ObrLeague } from "@/lib/obr/obr";
 
@@ -57,7 +58,7 @@ export function ArenaEditor({ eventId, league, scored }: { eventId: string; leag
           Monte as arenas que serão usadas na competição. A <b>Rodada 1</b> usa a primeira, a <b>Rodada 2</b> a segunda e a <b>Rodada 3</b> a
           terceira. Classificação oficial: soma das 2 maiores notas; desempate pela menor soma de tempos.
         </p>
-        <div role="tablist" className="grid gap-2 sm:grid-cols-3">
+        <div role="tablist" aria-label="Arenas" onKeyDown={arrowNav} className="grid gap-2 sm:grid-cols-3">
           {arenas.map((x, i) => (
             <button
               key={x.id}
@@ -112,6 +113,7 @@ export function ArenaEditor({ eventId, league, scored }: { eventId: string; leag
                   maxLength={400}
                   rows={2}
                   onChange={(e) => patch({ surpriseText: e.target.value || undefined })}
+                  aria-label="Descrição do Desafio Surpresa"
                   placeholder="Descreva o desafio sorteado (aparece para a mesa)."
                   className="textarea textarea-bordered textarea-sm mt-2 w-full"
                 />
@@ -128,7 +130,7 @@ export function ArenaEditor({ eventId, league, scored }: { eventId: string; leag
                     <p className="text-sm font-medium">{h.label}</p>
                     <p className="font-mono text-xs text-base-content/55">{h.points} pts cada</p>
                   </div>
-                  <Stepper value={a.hazards[h.key] ?? 0} max={40} onChange={(v) => patch({ hazards: { ...a.hazards, [h.key]: v } })} />
+                  <Stepper label={h.label} value={a.hazards[h.key] ?? 0} max={40} onChange={(v) => patch({ hazards: { ...a.hazards, [h.key]: v } })} />
                 </li>
               ))}
             </ul>
@@ -162,7 +164,7 @@ export function ArenaEditor({ eventId, league, scored }: { eventId: string; leag
                       <Trash2 size={12} />
                     </button>
                   </div>
-                  <Stepper value={tiles} min={1} max={40} onChange={(v) => patch({ sections: a.sections.map((x, k) => (k === i ? v : x)) })} />
+                  <Stepper label={`ladrilhos da seção ${i + 1}`} value={tiles} min={1} max={40} onChange={(v) => patch({ sections: a.sections.map((x, k) => (k === i ? v : x)) })} />
                   <p className="mt-1 text-center text-xs text-base-content/50">ladrilhos · até {tiles * 5} pts</p>
                 </div>
               ))}
@@ -256,14 +258,14 @@ function Extras({ eventId, league }: { eventId: string; league: ObrLeague }) {
   );
 }
 
-function Stepper({ value, min = 0, max, onChange }: { value: number; min?: number; max: number; onChange: (v: number) => void }) {
+function Stepper({ label, value, min = 0, max, onChange }: { label: string; value: number; min?: number; max: number; onChange: (v: number) => void }) {
   return (
-    <div className="join">
-      <button type="button" className="btn join-item btn-sm btn-square" disabled={value <= min} onClick={() => onChange(value - 1)} aria-label="Menos">
+    <div className="join shrink-0" role="group" aria-label={label}>
+      <button type="button" className="btn join-item btn-sm btn-square" disabled={value <= min} onClick={() => onChange(value - 1)} aria-label={`Diminuir ${label}`}>
         <Minus size={14} />
       </button>
-      <span className="join-item grid w-11 place-items-center border-y border-base-300 bg-base-100 font-mono font-bold">{value}</span>
-      <button type="button" className="btn join-item btn-sm btn-square" disabled={value >= max} onClick={() => onChange(value + 1)} aria-label="Mais">
+      <span aria-live="polite" className="join-item grid w-11 place-items-center border-y border-base-300 bg-base-100 font-mono font-bold">{value}</span>
+      <button type="button" className="btn join-item btn-sm btn-square" disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={`Aumentar ${label}`}>
         <Plus size={14} />
       </button>
     </div>

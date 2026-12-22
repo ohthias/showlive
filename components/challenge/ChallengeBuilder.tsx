@@ -41,6 +41,7 @@ import { formatScore } from "@/lib/competition/format";
 import { ChallengeSheet } from "./ChallengeSheet";
 import { AllianceConfigPanel } from "./AllianceConfigPanel";
 import { challengeGroups } from "@/lib/competition/alliance-config";
+import { arrowNav } from "@/lib/a11y/keyboard";
 import { CustomScoreForm } from "./CustomScoreForm";
 
 type Mode =
@@ -144,7 +145,7 @@ export function ChallengeBuilder({ initial, mode, eventName }: { initial: Challe
     <div className="space-y-5">
       {/* barra */}
       <div className="sticky top-14 z-20 -mx-1 flex flex-wrap items-center gap-2 rounded-tl-2xl rounded-br-2xl border border-base-300 bg-base-100/95 px-3 py-2 backdrop-blur">
-        <div role="tablist" className="join">
+        <div role="tablist" aria-label="Etapas do desafio" onKeyDown={arrowNav} className="join flex-wrap">
           {(
             [
               ["build", "Montar", Wrench],
@@ -164,9 +165,9 @@ export function ChallengeBuilder({ initial, mode, eventName }: { initial: Challe
             </button>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {error ? (
-            <span className="hidden items-center gap-1 text-xs text-warning sm:inline-flex">
+            <span role="status" className="inline-flex items-center gap-1 text-xs text-warning">
               <AlertTriangle size={14} /> {error}
             </span>
           ) : dirty ? (
@@ -231,6 +232,7 @@ export function ChallengeBuilder({ initial, mode, eventName }: { initial: Challe
                   <button
                     key={t}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => changeType(t)}
                     className={`rounded-tl-2xl rounded-br-2xl border-2 p-4 text-left transition ${
                       active ? "border-base-content bg-base-100 shadow-[4px_4px_0_0_var(--color-primary)]" : "border-base-300 hover:border-base-content/30"
@@ -286,6 +288,7 @@ export function ChallengeBuilder({ initial, mode, eventName }: { initial: Challe
                     key={d}
                     type="button"
                     disabled={ch.type === "time" || !!ch.alliance}
+                    aria-pressed={ch.scoring.direction === d}
                     onClick={() => patch({ scoring: { ...ch.scoring, direction: d } })}
                     className={`btn ${cornerBtn} ${ch.scoring.direction === d ? "btn-neutral" : "btn-outline border-base-300"}`}
                   >
@@ -293,7 +296,7 @@ export function ChallengeBuilder({ initial, mode, eventName }: { initial: Challe
                   </button>
                 ))}
               </div>
-              <div className="mt-4 grid grid-cols-3 gap-3">
+              <div className="mt-4 grid grid-cols-1 gap-3 min-[420px]:grid-cols-3">
                 <label>
                   <span className="text-xs font-medium">Unidade</span>
                   <input
@@ -365,11 +368,13 @@ export function ChallengeBuilder({ initial, mode, eventName }: { initial: Challe
                     value={r}
                     rows={1}
                     maxLength={300}
+                    aria-label={`Regra ${i + 1}`}
                     onChange={(e) => patch({ rules: ch.rules.map((x, k) => (k === i ? e.target.value : x)) })}
                     className="textarea textarea-bordered textarea-sm min-h-10 flex-1"
                     placeholder="Ex.: Cada equipe tem 3 tentativas; vale a melhor."
                   />
                   <RowTools
+                    name={`regra ${i + 1}`}
                     onUp={() => patch({ rules: move(ch.rules, i, -1) })}
                     onDown={() => patch({ rules: move(ch.rules, i, 1) })}
                     onDelete={() => patch({ rules: ch.rules.filter((_, k) => k !== i) })}
@@ -462,6 +467,7 @@ export function ChallengeBuilder({ initial, mode, eventName }: { initial: Challe
                     />
                   </label>
                   <RowTools
+                    name={p.label}
                     onUp={() => patch({ penalties: move(ch.penalties, i, -1) })}
                     onDown={() => patch({ penalties: move(ch.penalties, i, 1) })}
                     onDelete={() => patch({ penalties: ch.penalties.filter((x) => x.id !== p.id) })}
@@ -494,21 +500,21 @@ function defaultsFor(kind: ItemKind, label: string): ChallengeItem {
   }
 }
 
-function RowTools({ onUp, onDown, onDelete, onDuplicate }: { onUp: () => void; onDown: () => void; onDelete: () => void; onDuplicate?: () => void }) {
+function RowTools({ name, onUp, onDown, onDelete, onDuplicate }: { name: string; onUp: () => void; onDown: () => void; onDelete: () => void; onDuplicate?: () => void }) {
   return (
     <div className="flex shrink-0 items-center">
-      <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={onUp} aria-label="Subir">
+      <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={onUp} aria-label={`Subir ${name}`}>
         <ArrowUp size={13} />
       </button>
-      <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={onDown} aria-label="Descer">
+      <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={onDown} aria-label={`Descer ${name}`}>
         <ArrowDown size={13} />
       </button>
       {onDuplicate && (
-        <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={onDuplicate} aria-label="Duplicar">
+        <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={onDuplicate} aria-label={`Duplicar ${name}`}>
           <Copy size={13} />
         </button>
       )}
-      <button type="button" className="btn btn-ghost btn-xs btn-square text-error" onClick={onDelete} aria-label="Remover">
+      <button type="button" className="btn btn-ghost btn-xs btn-square text-error" onClick={onDelete} aria-label={`Remover ${name}`}>
         <Trash2 size={13} />
       </button>
     </div>
@@ -554,16 +560,17 @@ function ItemEditor({
 
   return (
     <li className="rounded-tl-xl rounded-br-xl border border-base-300 bg-base-200/40 p-3">
-      <div className="flex items-start gap-2">
+      <div className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
         <span className="mt-1.5 grid size-7 shrink-0 place-items-center rounded-tl-md rounded-br-md bg-base-content font-mono text-xs font-bold text-base-100">
           {index + 1}
         </span>
-        <div className="grid flex-1 gap-2 sm:grid-cols-[1fr_170px]">
+        <div className="grid min-w-0 flex-1 gap-2 max-sm:order-last max-sm:basis-full sm:grid-cols-[1fr_170px]">
           <input
             value={item.label}
             maxLength={120}
             onChange={(e) => onChange({ label: e.target.value })}
             className="input input-bordered input-sm w-full font-medium"
+            aria-label={`Nome do item ${index + 1}`}
             placeholder="O que a mesa avalia"
           />
           <select
@@ -571,6 +578,7 @@ function ItemEditor({
             disabled={item.kind === "time"}
             onChange={(e) => onChange({ ...defaultsFor(e.target.value as ItemKind, item.label), id: item.id, description: item.description })}
             className="select select-bordered select-sm w-full"
+            aria-label={`Tipo do item ${index + 1}`}
             title={ITEM_KINDS[item.kind].hint}
           >
             {(item.kind === "time" ? ["time" as ItemKind] : kinds.filter((k) => k !== "time")).map((k) => (
@@ -580,10 +588,10 @@ function ItemEditor({
             ))}
           </select>
         </div>
-        <RowTools onUp={onUp} onDown={onDown} onDuplicate={item.kind === "time" ? undefined : onDuplicate} onDelete={onDelete} />
+        <RowTools name={item.label} onUp={onUp} onDown={onDown} onDuplicate={item.kind === "time" ? undefined : onDuplicate} onDelete={onDelete} />
       </div>
 
-      <div className="mt-2 grid gap-2 pl-9 sm:grid-cols-4">
+      <div className="mt-2 grid gap-2 sm:grid-cols-4 sm:pl-9">
         {item.kind === "check" && field(`Pontos (${unit})`, "points")}
         {item.kind === "count" && (
           <>
@@ -613,19 +621,21 @@ function ItemEditor({
       </div>
 
       {item.kind === "choice" && (
-        <div className="mt-2 space-y-1.5 pl-9">
+        <div className="mt-2 space-y-1.5 sm:pl-9">
           {(item.options ?? []).map((o, k) => (
             <div key={k} className="flex items-center gap-2">
               <input
                 value={o.label}
                 onChange={(e) => onChange({ options: item.options!.map((x, j) => (j === k ? { ...x, label: e.target.value } : x)) })}
-                className="input input-bordered input-xs flex-1"
+                aria-label={`Nome da opção ${k + 1}`}
+                className="input input-bordered input-xs min-w-0 flex-1"
               />
               <input
                 type="number"
                 step="any"
                 value={o.points}
                 onChange={(e) => onChange({ options: item.options!.map((x, j) => (j === k ? { ...x, points: Number(e.target.value) } : x)) })}
+                aria-label={`Pontos da opção ${k + 1}`}
                 className="input input-bordered input-xs w-20"
               />
               <button
@@ -633,7 +643,7 @@ function ItemEditor({
                 className="btn btn-ghost btn-xs btn-square"
                 disabled={(item.options?.length ?? 0) <= 2}
                 onClick={() => onChange({ options: item.options!.filter((_, j) => j !== k) })}
-                aria-label="Remover opção"
+                aria-label={`Remover opção ${k + 1}`}
               >
                 <Trash2 size={12} />
               </button>
@@ -645,11 +655,12 @@ function ItemEditor({
         </div>
       )}
 
-      <div className="mt-2 ml-9 grid gap-2 sm:grid-cols-[1fr_200px]">
+      <div className="mt-2 grid sm:ml-9 gap-2 sm:grid-cols-[1fr_200px]">
         <input
           value={item.description ?? ""}
           maxLength={240}
           onChange={(e) => onChange({ description: e.target.value || undefined })}
+          aria-label="Descrição para a mesa"
           placeholder="Descrição para a mesa (opcional)"
           className="input input-ghost input-xs w-full text-base-content/70"
         />

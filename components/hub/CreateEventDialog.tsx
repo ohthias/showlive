@@ -124,28 +124,28 @@ export function CreateEventButton({ big = false, prefs, templates = [] }: { big?
 
                   <fieldset>
                     <legend className="text-sm font-medium">Formato</legend>
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                      <button type="button" className={card(format === "fll")} onClick={() => setFormat("fll")}>
+                    <div className="mt-2 grid gap-2 min-[400px]:grid-cols-2">
+                      <button type="button" aria-pressed={format === "fll"} className={card(format === "fll")} onClick={() => setFormat("fll")}>
                         <Trophy size={18} className="text-primary" />
                         <span className="mt-1 block font-bold">FLL Challenge</span>
                         <span className="text-xs text-base-content/55">Missões e regras oficiais da temporada</span>
                       </button>
-                      <button type="button" className={card(format === "fll_fe")} onClick={() => setFormat("fll_fe")}>
+                      <button type="button" aria-pressed={format === "fll_fe"} className={card(format === "fll_fe")} onClick={() => setFormat("fll_fe")}>
                         <Blocks size={18} className="text-accent" />
                         <span className="mt-1 block font-bold">FLL Future Edition</span>
                         <span className="text-xs text-base-content/55">BioGlow · kits Computer Science & AI</span>
                       </button>
-                      <button type="button" className={card(format === "obr")} onClick={() => setFormat("obr")}>
+                      <button type="button" aria-pressed={format === "obr"} className={card(format === "obr")} onClick={() => setFormat("obr")}>
                         <Map size={18} className="text-info" />
                         <span className="mt-1 block font-bold">OBR Resgate</span>
                         <span className="text-xs text-base-content/55">3 arenas, soma das 2 melhores + extras</span>
                       </button>
-                      <button type="button" className={card(format === "custom")} onClick={() => setFormat("custom")}>
+                      <button type="button" aria-pressed={format === "custom"} className={card(format === "custom")} onClick={() => setFormat("custom")}>
                         <Sparkles size={18} className="text-secondary" />
                         <span className="mt-1 block font-bold">Desafio personalizado</span>
                         <span className="text-xs text-base-content/55">Você define tipo, objetivo, regras e pontos</span>
                       </button>
-                      <button type="button" className={`${card(format === "alliance")} col-span-2`} onClick={() => setFormat("alliance")}>
+                      <button type="button" aria-pressed={format === "alliance"} className={`${card(format === "alliance")} min-[400px]:col-span-2`} onClick={() => setFormat("alliance")}>
                         <Swords size={18} className="text-error" />
                         <span className="mt-1 block font-bold">Alianças · FTC e similares</span>
                         <span className="text-xs text-base-content/55">
@@ -170,7 +170,8 @@ export function CreateEventButton({ big = false, prefs, templates = [] }: { big?
                                 <button
                                   key={t.id}
                                   type="button"
-                                  className={card(sel)}
+                                  aria-pressed={sel}
+                              className={card(sel)}
                                   onClick={() => {
                                     setAllianceSource({ kind: "template", id: t.id });
                                     if (!name.trim()) setName(t.name);
@@ -193,6 +194,7 @@ export function CreateEventButton({ big = false, prefs, templates = [] }: { big?
                             <button
                               key={p.id}
                               type="button"
+                              aria-pressed={sel}
                               className={card(sel)}
                               onClick={() => setAllianceSource({ kind: "alliance-preset", id: p.id })}
                             >
@@ -235,7 +237,7 @@ export function CreateEventButton({ big = false, prefs, templates = [] }: { big?
                       <legend className="text-sm font-medium">Temporada FLL</legend>
                       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {SEASONS.map((s) => (
-                          <button key={s.id} type="button" className={card(season === s.id)} onClick={() => setSeason(s.id)}>
+                          <button key={s.id} type="button" aria-pressed={season === s.id} className={card(season === s.id)} onClick={() => setSeason(s.id)}>
                             <span className="block font-bold">{s.label}</span>
                             <span className="font-mono text-xs text-base-content/55">{s.year}</span>
                           </button>
@@ -257,7 +259,8 @@ export function CreateEventButton({ big = false, prefs, templates = [] }: { big?
                                 <button
                                   key={t.id}
                                   type="button"
-                                  className={card(isSel({ kind: "template", id: t.id }))}
+                                  aria-pressed={isSel({ kind: "template", id: t.id })}
+                                className={card(isSel({ kind: "template", id: t.id }))}
                                   onClick={() => pick({ kind: "template", id: t.id })}
                                 >
                                   <span className="flex items-center gap-2 font-bold">
@@ -279,6 +282,7 @@ export function CreateEventButton({ big = false, prefs, templates = [] }: { big?
                               <button
                                 key={id}
                                 type="button"
+                                aria-pressed={isSel({ kind: "preset", id })}
                                 className={card(isSel({ kind: "preset", id }))}
                                 onClick={() => pick({ kind: "preset", id })}
                               >
@@ -301,6 +305,7 @@ export function CreateEventButton({ big = false, prefs, templates = [] }: { big?
                               <button
                                 key={t}
                                 type="button"
+                                aria-pressed={active}
                                 onClick={() => pick({ kind: "blank", type: t })}
                                 className={`btn btn-sm ${active ? "btn-neutral" : "btn-outline border-base-300"}`}
                               >
@@ -320,23 +325,23 @@ export function CreateEventButton({ big = false, prefs, templates = [] }: { big?
                         <p className="text-sm font-medium">Rodadas classificatórias</p>
                         <p className="text-xs text-base-content/55">Dá para renomear e mudar depois.</p>
                       </div>
-                      <div className="join">
+                      <div className="join" role="group" aria-label="Rodadas classificatórias">
                         <button
                           type="button"
                           className="btn join-item btn-sm"
                           onClick={() => setRounds((r) => Math.max(1, r - 1))}
-                          aria-label="Menos"
+                          aria-label="Diminuir rodadas"
                         >
                           <Minus size={14} />
                         </button>
-                        <span className="join-item grid w-12 place-items-center border-y border-base-300 font-mono font-bold">
+                        <span aria-live="polite" className="join-item grid w-12 place-items-center border-y border-base-300 font-mono font-bold">
                           {rounds}
                         </span>
                         <button
                           type="button"
                           className="btn join-item btn-sm"
                           onClick={() => setRounds((r) => Math.min(8, r + 1))}
-                          aria-label="Mais"
+                          aria-label="Aumentar rodadas"
                         >
                           <Plus size={14} />
                         </button>

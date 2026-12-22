@@ -4,6 +4,7 @@ import { useTransition } from "react";
 import { CircleDot, Flag, Radio } from "lucide-react";
 import { setEventStatus } from "@/app/actions/events";
 import { useConfirm } from "@/components/ui/Confirm";
+import { arrowNav } from "@/lib/a11y/keyboard";
 import { useToast } from "@/components/ui/Toast";
 
 const OPTIONS = [
@@ -35,7 +36,7 @@ export function StatusSwitch({ eventId, status, disabled }: { eventId: string; s
   };
 
   return (
-    <div className="join rounded-tl-xl rounded-br-xl border border-base-300 bg-base-100 p-0.5" role="radiogroup" aria-label="Status do evento">
+    <div className="join rounded-tl-xl rounded-br-xl border border-base-300 bg-base-100 p-0.5" role="radiogroup" aria-label="Status do evento" onKeyDown={(e) => arrowNav(e, { activate: false })}>
       {OPTIONS.map(({ id, label, icon: Icon }) => {
         const active = status === id;
         return (
@@ -51,7 +52,7 @@ export function StatusSwitch({ eventId, status, disabled }: { eventId: string; s
             }`}
           >
             <Icon size={14} className={active && id === "live" ? "animate-pulse" : ""} />
-            <span className="hidden sm:inline">{label}</span>
+            <span className="sr-only sm:not-sr-only">{label}</span>
           </button>
         );
       })}

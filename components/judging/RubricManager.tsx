@@ -231,13 +231,13 @@ function PresetGallery({
                                 {p.weight !== 1 && ` · peso ${p.weight}${p.weight === 0 ? " (não conta no geral)" : ""}`}
                               </p>
                             </div>
-                            <button type="button" className="btn btn-ghost btn-xs" onClick={() => setPreview(showing ? null : p.id)}>
+                            <button type="button" className="btn btn-ghost btn-xs" aria-expanded={showing} aria-label={`${showing ? "Ocultar" : "Ver"} critérios de ${p.name}`} onClick={() => setPreview(showing ? null : p.id)}>
                               {showing ? "Ocultar" : "Ver critérios"}
                             </button>
                             {added ? (
                               <Tag className="border-success/40 text-success">NO EVENTO</Tag>
                             ) : (
-                              <button type="button" className="btn btn-outline btn-xs" disabled={pending || full} onClick={() => onAdd(g, [p.id])}>
+                              <button type="button" className="btn btn-outline btn-xs" disabled={pending || full} aria-label={`Adicionar ${p.name}`} onClick={() => onAdd(g, [p.id])}>
                                 <Plus size={12} /> Adicionar
                               </button>
                             )}
@@ -371,7 +371,7 @@ function RubricEditor({ eventId, initial, onClose }: { eventId: string; initial:
                 className="btn btn-ghost btn-xs btn-square"
                 disabled={def.levels.length <= LIMITS.levels.min}
                 onClick={() => setLevels(def.levels.filter((_, j) => j !== i))}
-                aria-label="Remover nível"
+                aria-label={`Remover nível ${l.label}`}
               >
                 <X size={13} />
               </button>
@@ -509,9 +509,9 @@ function CriterionEditor({
   const [open, setOpen] = useState(false);
   return (
     <li className="rounded-tl-lg rounded-br-lg bg-base-200/50 p-2">
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <input
-          className="input input-bordered input-sm flex-1"
+          className="input input-bordered input-sm min-w-0 flex-1 basis-40"
           placeholder="Nome do critério"
           value={criterion.label}
           maxLength={120}
@@ -529,16 +529,16 @@ function CriterionEditor({
           title="Peso"
           aria-label="Peso do critério"
         />
-        <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={() => setOpen((v) => !v)} aria-label="Detalhes" aria-expanded={open}>
+        <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={() => setOpen((v) => !v)} aria-label={`Detalhes de ${criterion.label || "critério"}`} aria-expanded={open}>
           <ChevronDown size={14} className={open ? "rotate-180" : ""} />
         </button>
-        <button type="button" className="btn btn-ghost btn-xs btn-square" disabled={first} onClick={() => onMove(-1)} aria-label="Subir critério">
+        <button type="button" className="btn btn-ghost btn-xs btn-square" disabled={first} onClick={() => onMove(-1)} aria-label={`Subir ${criterion.label || "critério"}`}>
           <ArrowUp size={13} />
         </button>
-        <button type="button" className="btn btn-ghost btn-xs btn-square" disabled={last} onClick={() => onMove(1)} aria-label="Descer critério">
+        <button type="button" className="btn btn-ghost btn-xs btn-square" disabled={last} onClick={() => onMove(1)} aria-label={`Descer ${criterion.label || "critério"}`}>
           <ArrowDown size={13} />
         </button>
-        <button type="button" className="btn btn-ghost btn-xs btn-square text-error" onClick={onRemove} aria-label="Remover critério">
+        <button type="button" className="btn btn-ghost btn-xs btn-square text-error" onClick={onRemove} aria-label={`Remover ${criterion.label || "critério"}`}>
           <Trash2 size={13} />
         </button>
       </div>
@@ -547,6 +547,7 @@ function CriterionEditor({
           <input
             className="input input-bordered input-sm w-full"
             placeholder="O que a banca observa (opcional)"
+            aria-label="O que a banca observa"
             value={criterion.description ?? ""}
             maxLength={500}
             onChange={(e) => onChange({ description: e.target.value })}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -279,6 +279,15 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
     });
   };
 
+  // Ao trocar de etapa o foco vai para o título novo, em vez de se perder.
+  const step = done ? "enviada" : team ? "sumula" : "equipe";
+  const lastStep = useRef(step);
+  useEffect(() => {
+    if (lastStep.current === step) return;
+    lastStep.current = step;
+    document.getElementById("mesa-titulo")?.focus({ preventScroll: true });
+  }, [step]);
+
   const totalPending = s.teams.filter((t) => (available.get(t.id) ?? []).length > 0).length;
   const filtered = s.teams.filter((t) => t.name.toLowerCase().includes(query.toLowerCase()) || t.number?.includes(query));
   const locked = s.event.status !== "live";
@@ -304,7 +313,7 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
                 </Tag>
               )}
             </div>
-            <p className="mt-1 truncate text-sm font-bold">{s.event.name}</p>
+            <p className="mt-1 line-clamp-2 break-words text-sm font-bold sm:line-clamp-1">{s.event.name}</p>
             <p className="truncate text-xs text-base-content/55">{scorerLabel}</p>
           </div>
           {canTimer ? (
@@ -327,7 +336,7 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 pb-40 pt-5">
+      <main id="conteudo" tabIndex={-1} className="mx-auto max-w-4xl px-4 pb-40 pt-5">
         {s.settings.mesaNotice && (
           <div className="mb-4 flex items-start gap-3 rounded-tl-2xl rounded-br-2xl border-2 border-info bg-info/10 p-4" role="status">
             <Megaphone className="mt-0.5 shrink-0 text-info" size={20} />
@@ -387,10 +396,10 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
                             {x.pending && " · aguardando aprovação"} · {left} min para corrigir
                           </p>
                         </div>
-                        <button type="button" className="btn btn-xs btn-outline" disabled={pending || paused} onClick={() => startEdit(x.teamId, x.roundId)}>
+                        <button type="button" className="btn btn-sm btn-outline" disabled={pending || paused} onClick={() => startEdit(x.teamId, x.roundId)} aria-label={`Corrigir nota de ${t?.name}, ${r?.name}`}>
                           <Pencil size={12} /> Corrigir
                         </button>
-                        <button type="button" className="btn btn-xs btn-ghost text-error" disabled={pending || paused} onClick={() => voidMine(x.teamId, x.roundId)} aria-label="Apagar nota">
+                        <button type="button" className="btn btn-sm btn-square btn-ghost text-error" disabled={pending || paused} onClick={() => voidMine(x.teamId, x.roundId)} aria-label={`Apagar nota de ${t?.name}, ${r?.name}`}>
                           <Trash2 size={12} />
                         </button>
                       </li>
@@ -401,7 +410,7 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
             )}
             {canSeeRanking && (
               <div className="mb-4">
-                <button type="button" className="btn btn-sm btn-ghost -ml-2" onClick={() => setShowRanking((v) => !v)}>
+                <button type="button" className="btn btn-sm btn-ghost -ml-2" aria-expanded={showRanking} onClick={() => setShowRanking((v) => !v)}>
                   <Trophy size={15} /> {showRanking ? "Ocultar classificação" : "Ver classificação"}
                 </button>
                 {showRanking && <MesaRanking snapshot={s} />}
@@ -410,7 +419,7 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
             <div className="mt-4 flex items-end justify-between gap-3">
               <div>
                 <p className="kicker">/ PASSO 1</p>
-                <h1 className="text-2xl font-bold tracking-tight">Qual equipe está na mesa?</h1>
+                <h1 id="mesa-titulo" tabIndex={-1} className="text-2xl font-bold tracking-tight">Qual equipe está na mesa?</h1>
               </div>
               <span className="font-mono text-xs text-base-content/55">{totalPending} aguardando</span>
             </div>
@@ -419,6 +428,8 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                type="search"
+                aria-label="Buscar equipe por nome ou número"
                 placeholder="Buscar por nome ou número"
                 className="h-12 w-full bg-transparent outline-none"
               />
@@ -439,7 +450,7 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
                       {t.number ?? t.name.slice(0, 2).toUpperCase()}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-bold">{t.name}</span>
+                      <span className="block break-words font-bold">{t.name}</span>
                       <span className="block text-xs text-base-content/55">
                         {free.length ? free.map((r) => r.name).join(" · ") : scored ? "Nada liberado agora" : "Sem rodada liberada"}
                       </span>
@@ -453,6 +464,11 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
                 );
               })}
             </div>
+            {s.teams.length > 0 && !filtered.length && (
+              <p className="mt-6 text-center text-sm text-base-content/60" role="status">
+                Nenhuma equipe encontrada para “{query}”.
+              </p>
+            )}
             {!s.teams.length && <p className="mt-6 text-center text-sm text-base-content/60">Nenhuma equipe cadastrada ainda.</p>}
           </section>
         ) : (
@@ -468,12 +484,13 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
             )}
             <div className="mt-2 rounded-tl-2xl rounded-br-2xl border-2 border-base-content bg-base-100 p-4 shadow-[6px_6px_0_0_var(--color-secondary)]">
               <p className="kicker">/ PASSO 2 · {team.number ? `#${team.number}` : "EQUIPE"}</p>
-              <h1 className="text-2xl font-black tracking-tight">{team.name}</h1>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <h1 id="mesa-titulo" tabIndex={-1} className="break-words text-2xl font-black tracking-tight">{team.name}</h1>
+              <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Rodada">
                 {teamRounds.map((r) => (
                   <button
                     key={r.id}
                     type="button"
+                    aria-pressed={roundId === r.id}
                     onClick={() => setRoundId(r.id)}
                     className={`btn btn-sm ${cornerBtn} ${roundId === r.id ? "btn-secondary" : "btn-outline border-base-300"}`}
                   >
@@ -532,7 +549,7 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
 
       {/* barra de envio */}
       {team && round && !done && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-base-content bg-base-100">
+        <div data-action-bar role="region" aria-label="Envio da nota" className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-base-content bg-base-100">
           {s.settings.requireTeamConfirmation && (
             <label className="mx-auto flex max-w-4xl cursor-pointer items-center gap-3 border-b border-base-300 px-4 py-2 text-sm">
               <input type="checkbox" className="checkbox checkbox-sm checkbox-primary" checked={teamConfirmed} onChange={(e) => setTeamConfirmed(e.target.checked)} />
@@ -548,7 +565,8 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
                 {round.arena ? ` · ${round.arena}` : ""}
                 {totalParts > 0 && ` · ${answered}/${totalParts} ${active?.kind === "fll" ? "missões" : "itens"}`}
               </p>
-              <p className="font-mono text-3xl font-black tabular-nums">
+              <p className="font-mono text-3xl font-black tabular-nums" aria-live="polite" aria-atomic="true">
+                <span className="sr-only">Total: </span>
                 <span key={preview.points} className="score-pop inline-block">
                   {formatValue(preview.points, f)}
                 </span>{" "}
@@ -636,7 +654,7 @@ function DoneCard({ done, onNext, remaining }: { done: Done; onNext: () => void;
         <CheckCircle2 size={30} />
       </span>
       <p className="kicker mt-5">/ {done.amended ? "NOTA CORRIGIDA" : "NOTA ENVIADA"} · {done.round}</p>
-      <h2 className="mt-2 text-2xl font-black tracking-tight">{done.team}</h2>
+      <h1 id="mesa-titulo" tabIndex={-1} className="mt-2 break-words text-2xl font-black tracking-tight">{done.team}</h1>
       <p className="mt-3 font-mono text-6xl font-black tabular-nums text-primary">{done.label}</p>
       {done.gp && <p className="text-sm text-base-content/55">GP: {done.gp}</p>}
       {done.pending && (

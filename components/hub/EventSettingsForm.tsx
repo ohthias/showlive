@@ -195,7 +195,7 @@ export function EventSettingsForm({
               setNewRound("");
             }}
           >
-            <input value={newRound} onChange={(e) => setNewRound(e.target.value)} placeholder={`Round ${quals.length + 1}`} maxLength={40} className="input input-bordered input-sm flex-1" />
+            <input value={newRound} onChange={(e) => setNewRound(e.target.value)} placeholder={`Round ${quals.length + 1}`} maxLength={40} aria-label="Nome da nova rodada" className="input input-bordered input-sm min-w-0 flex-1" />
             <button className="btn btn-sm btn-outline" disabled={pending}>
               <Plus size={14} /> Adicionar
             </button>
@@ -221,7 +221,8 @@ export function EventSettingsForm({
               <button
                 key={id}
                 type="button"
-                disabled={pending}
+                disabled={pending || !settings.enablePlayoffs}
+                aria-pressed={settings.playoffFormat === id}
                 onClick={() => act(() => updateSettings(event.id, { playoffFormat: id }))}
                 className={`rounded-tl-xl rounded-br-xl border-2 p-3 text-left transition ${
                   settings.playoffFormat === id ? "border-primary bg-primary/5" : "border-base-300 hover:border-base-content/30"
@@ -351,7 +352,7 @@ function RoundItem({
             setEditing(false);
           }}
         >
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={40} className="input input-bordered input-xs flex-1" />
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Nome da rodada" className="input input-bordered input-xs min-w-0 flex-1" />
           <button className="btn btn-xs btn-primary btn-square" aria-label="Salvar">
             <Check size={12} />
           </button>
@@ -361,7 +362,7 @@ function RoundItem({
         </form>
       ) : (
         <>
-          <span className="flex-1 truncate text-sm font-medium">
+          <span className="min-w-0 flex-1 break-words text-sm font-medium">
             {round.name}
             {round.arena && <span className="ml-2 font-mono text-[10px] text-primary">{round.arena.toUpperCase()}</span>}
           </span>
@@ -373,10 +374,10 @@ function RoundItem({
       )}
       {!playoff && !locked && (
         <>
-          <button type="button" className="btn btn-ghost btn-xs btn-square" disabled={first || pending} onClick={() => act(() => moveRound(eventId, round.id, -1))} aria-label="Subir">
+          <button type="button" className="btn btn-ghost btn-xs btn-square" disabled={first || pending} onClick={() => act(() => moveRound(eventId, round.id, -1))} aria-label={`Subir ${round.name}`}>
             <ArrowUp size={12} />
           </button>
-          <button type="button" className="btn btn-ghost btn-xs btn-square" disabled={last || pending} onClick={() => act(() => moveRound(eventId, round.id, 1))} aria-label="Descer">
+          <button type="button" className="btn btn-ghost btn-xs btn-square" disabled={last || pending} onClick={() => act(() => moveRound(eventId, round.id, 1))} aria-label={`Descer ${round.name}`}>
             <ArrowDown size={12} />
           </button>
           <button
