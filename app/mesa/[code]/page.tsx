@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
+import { AccountProvider } from "@/components/auth/AccountProvider";
 import { Mesa, type MesaForm } from "@/components/mesa/Mesa";
 import { AllianceMesa } from "@/components/mesa/AllianceMesa";
 import { loadPrefs } from "@/lib/live/hub-data";
@@ -32,8 +34,11 @@ export default async function MesaPage({ params }: { params: Promise<{ code: str
   const { userId } = await auth();
   const prefs = scorer.via === "member" && userId ? await loadPrefs(userId) : null;
 
+  // Só o membro logado precisa do Clerk no navegador (renova a sessão).
+  const withAccount = (mesa: ReactNode) => (scorer.via === "member" ? <AccountProvider>{mesa}</AccountProvider> : mesa);
+
   if (event.format === "alliance" && event.challenge?.alliance) {
-    return (
+    return withAccount(
       <AllianceMesa
         initial={snapshot}
         challenge={event.challenge}
@@ -41,7 +46,7 @@ export default async function MesaPage({ params }: { params: Promise<{ code: str
         via={scorer.via}
         confirmBeforeSend={prefs?.mesaConfirmBeforeSend ?? true}
         keepScreenOn={prefs?.mesaKeepScreenOn ?? true}
-      />
+      />,
     );
   }
 
@@ -57,7 +62,7 @@ export default async function MesaPage({ params }: { params: Promise<{ code: str
     form = { kind: "fll", missions: getMissions(event.season) };
   }
   // Membro logado: aplica as preferências dele. Voluntário com código: padrão.
-  return (
+  return withAccount(
     <Mesa
       initial={snapshot}
       form={form}
@@ -67,6 +72,6 @@ export default async function MesaPage({ params }: { params: Promise<{ code: str
       keepScreenOn={prefs?.mesaKeepScreenOn ?? true}
       scorerId={scorer.by}
       allowedRoundIds={scorer.allowedRoundIds}
-    />
+    />,
   );
 }

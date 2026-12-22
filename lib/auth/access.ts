@@ -4,6 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { accessCodes, eventMembers, eventSettings, events, type EventRow } from "@/db/schema";
 import { readRefereeSession } from "./referee";
+import { verifiedEmail } from "./verified-email";
 
 /**
  * Quem pode fazer o quê.
@@ -22,12 +23,9 @@ export class AccessError extends Error {}
 export async function getIdentity() {
   const user = await currentUser();
   if (!user) return null;
-  const email = (
-    user.primaryEmailAddress?.emailAddress ??
-    user.emailAddresses[0]?.emailAddress ??
-    ""
-  ).toLowerCase();
-  const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || email.split("@")[0];
+  // Só e-mail confirmado: é ele que transforma convite em acesso (claimPendingInvites).
+  const email = verifiedEmail(user);
+  const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.username || email.split("@")[0] || "Conta RoboStage";
   return { userId: user.id, email, name, imageUrl: user.imageUrl };
 }
 

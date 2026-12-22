@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Flag, Minus, Plus, TimerReset } from "lucide-react";
+import { arrowNav } from "@/lib/a11y/keyboard";
 import { itemRange, itemValue, type Challenge, type ChallengeItem, type CustomResponses } from "@/lib/competition/challenge";
 import { formatSeconds, formatValue } from "@/lib/competition/format";
 import { MissionImage } from "@/components/mesa/MissionImage";
@@ -42,7 +43,7 @@ export function CustomScoreForm({
           <div key={item.id}>
           {showGroup && (
             <div className="mb-3 mt-6 space-y-2 first:mt-0">
-              <p className="kicker">/ {item.group}</p>
+              <h2 className="kicker">/ {item.group}</h2>
               {showImages && item.image && <MissionImage src={item.image} alt={item.group!} />}
             </div>
           )}
@@ -57,10 +58,11 @@ export function CustomScoreForm({
               >
                 {i + 1}
               </span>
-              <h3 className="flex-1 text-sm font-bold sm:text-base">
+              <h2 className="min-w-0 flex-1 break-words text-sm font-bold sm:text-base">
                 {item.label}
-                {item.required && <span className="ml-1 text-error">*</span>}
-              </h3>
+                {item.required && <span className="ml-1 text-error" aria-hidden>*</span>}
+                {item.required && <span className="sr-only"> (obrigatório)</span>}
+              </h2>
               {item.kind !== "time" && answered && contrib !== 0 && (
                 <span className="font-mono text-sm font-bold text-primary">
                   {lower ? "−" : "+"}
@@ -91,7 +93,7 @@ export function CustomScoreForm({
       {challenge.penalties.length > 0 && (
         <article className="rounded-tl-2xl rounded-br-2xl border border-error/30 bg-error/5">
           <header className="border-b border-error/20 px-4 py-3">
-            <h3 className="text-sm font-bold">Penalidades</h3>
+            <h2 className="text-sm font-bold">Penalidades</h2>
           </header>
           <ul className="divide-y divide-error/15">
             {challenge.penalties.map((p) => {
@@ -109,7 +111,7 @@ export function CustomScoreForm({
                         : `${lower ? "+" : "−"}${formatValue(p.points, f)} ${f.unit} cada · máx. ${p.max}`}
                     </p>
                   </div>
-                  <Stepper value={n} min={0} max={p.max} onChange={(v) => set(`pen:${p.id}`, v || undefined)} />
+                  <Stepper label={p.label} value={n} min={0} max={p.max} onChange={(v) => set(`pen:${p.id}`, v || undefined)} />
                 </li>
               );
             })}
@@ -140,7 +142,7 @@ function ItemInput({
   switch (item.kind) {
     case "check":
       return (
-        <div className="flex gap-2" role="radiogroup">
+        <div className="flex gap-2" role="radiogroup" aria-label={item.label} onKeyDown={arrowNav}>
           {["Não", "Sim"].map((l, i) => (
             <button key={l} type="button" role="radio" aria-checked={value === i} className={btn(value === i)} onClick={() => toggle(i)}>
               {l}
@@ -151,7 +153,7 @@ function ItemInput({
       );
     case "choice":
       return (
-        <div className="flex flex-wrap gap-2" role="radiogroup">
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={item.label} onKeyDown={arrowNav}>
           {(item.options ?? []).map((o, i) => (
             <button key={i} type="button" role="radio" aria-checked={value === i} className={btn(value === i)} onClick={() => toggle(i)}>
               {o.label} <span className="font-mono text-xs opacity-60">{o.points}</span>
@@ -162,7 +164,7 @@ function ItemInput({
     case "scale": {
       const { min, max } = itemRange(item);
       return (
-        <div className="flex flex-wrap items-center gap-2" role="radiogroup">
+        <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={item.label} onKeyDown={arrowNav}>
           {Array.from({ length: max - min + 1 }, (_, k) => min + k).map((n) => (
             <button key={n} type="button" role="radio" aria-checked={value === n} className={btn(value === n)} onClick={() => toggle(n)}>
               {n}
@@ -176,7 +178,7 @@ function ItemInput({
       const { max } = itemRange(item);
       if (max <= 10)
         return (
-          <div className="flex flex-wrap gap-2" role="radiogroup">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={item.label} onKeyDown={arrowNav}>
             {Array.from({ length: max + 1 }, (_, n) => (
               <button key={n} type="button" role="radio" aria-checked={value === n} className={btn(value === n)} onClick={() => toggle(n)}>
                 {n}
@@ -185,23 +187,23 @@ function ItemInput({
             <span className="ml-auto self-center font-mono text-xs text-base-content/50">{item.points} cada</span>
           </div>
         );
-      return <Stepper value={value ?? 0} min={0} max={max} onChange={onChange} />;
+      return <Stepper label={item.label} value={value ?? 0} min={0} max={max} onChange={onChange} />;
     }
     case "number":
-      return <NumberInput value={value} min={item.min} max={item.max} onChange={onChange} suffix={item.points !== 1 ? `×${item.points}` : undefined} />;
+      return <NumberInput label={item.label} value={value} min={item.min} max={item.max} onChange={onChange} suffix={item.points !== 1 ? `×${item.points}` : undefined} />;
     case "time":
-      return <TimeInput value={value} disabled={disabled} onChange={onChange} />;
+      return <TimeInput label={item.label} value={value} disabled={disabled} onChange={onChange} />;
   }
 }
 
-function Stepper({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (v: number) => void }) {
+function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
   return (
-    <div className="join">
-      <button type="button" className="btn join-item btn-square" disabled={value <= min} onClick={() => onChange(value - 1)} aria-label="Menos">
+    <div className="join shrink-0" role="group" aria-label={label}>
+      <button type="button" className="btn join-item btn-square" disabled={value <= min} onClick={() => onChange(value - 1)} aria-label={`Diminuir ${label}`}>
         <Minus size={16} />
       </button>
-      <span className="join-item grid w-14 place-items-center border-y border-base-300 bg-base-100 font-mono text-lg font-bold">{value}</span>
-      <button type="button" className="btn join-item btn-square" disabled={value >= max} onClick={() => onChange(value + 1)} aria-label="Mais">
+      <span aria-live="polite" className="join-item grid w-14 place-items-center border-y border-base-300 bg-base-100 font-mono text-lg font-bold">{value}</span>
+      <button type="button" className="btn join-item btn-square" disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={`Aumentar ${label}`}>
         <Plus size={16} />
       </button>
     </div>
@@ -209,12 +211,14 @@ function Stepper({ value, min, max, onChange }: { value: number; min: number; ma
 }
 
 function NumberInput({
+  label,
   value,
   min,
   max,
   suffix,
   onChange,
 }: {
+  label: string;
   value: number | undefined;
   min?: number;
   max?: number;
@@ -229,6 +233,7 @@ function NumberInput({
     <div className="flex items-center gap-3">
       <input
         inputMode="decimal"
+        aria-label={label}
         value={text}
         placeholder="0"
         onChange={(e) => {
@@ -247,7 +252,7 @@ function NumberInput({
 }
 
 /** Tempo: digitado (m:ss.cc) ou cronometrado na hora pela mesa. */
-function TimeInput({ value, disabled, onChange }: { value: number | undefined; disabled?: boolean; onChange: (v: number | undefined) => void }) {
+function TimeInput({ label, value, disabled, onChange }: { label: string; value: number | undefined; disabled?: boolean; onChange: (v: number | undefined) => void }) {
   const [text, setText] = useState(value === undefined ? "" : formatSeconds(value));
   const [running, setRunning] = useState<number | null>(null);
   const [now, setNow] = useState(0);
@@ -270,10 +275,12 @@ function TimeInput({ value, disabled, onChange }: { value: number | undefined; d
   const elapsed = running !== null ? (now - running) / 1000 : null;
 
   return (
-    <div className={`flex flex-wrap items-center gap-2 ${disabled ? "pointer-events-none opacity-40" : ""}`}>
+    <div className={`flex flex-wrap items-center gap-2 ${disabled ? "opacity-60" : ""}`}>
       <input
         inputMode="decimal"
         placeholder="m:ss.cc"
+        aria-label={`${label}, em minutos e segundos`}
+        disabled={disabled}
         value={elapsed !== null ? formatSeconds(Math.max(0, elapsed)) : text}
         readOnly={elapsed !== null}
         onChange={(e) => {
@@ -285,6 +292,7 @@ function TimeInput({ value, disabled, onChange }: { value: number | undefined; d
       {running === null ? (
         <button
           type="button"
+          disabled={disabled}
           className="btn btn-lg btn-secondary rounded-tl-lg rounded-br-lg rounded-tr-none rounded-bl-none"
           onClick={() => {
             const t = performance.now();

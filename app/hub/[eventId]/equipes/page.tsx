@@ -5,6 +5,7 @@ import { TeamsManager } from "@/components/hub/TeamsManager";
 import { loadHubEvent } from "@/lib/live/hub-data";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Equipes" };
 
 export default async function TeamsPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;

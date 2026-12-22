@@ -1,0 +1,110 @@
+/* =====================================================================
+   Acessibilidade (WCAG 2.2 AA) — contraste, foco e telas baixas.
+   Fica fora de camada, depois do tema, para valer sobre os tokens da
+   Stage UI sem mudar os componentes.
+   ===================================================================== */
+
+/* ---------- 1.4.3 Contraste ----------
+   As cores da marca servem a dois papéis: fundo (com texto claro em cima)
+   e texto. Um tom só não passa de 4,5:1 nos dois, então o texto usa --ink-*
+   e os fundos são ajustados só onde falhavam. */
+:root:not([data-theme="darkScheme"]) {
+  --ink-primary: #c02323;
+  --ink-secondary: #1e459f;
+  --ink-error: #b5371f;
+  --ink-info: #27648f;
+  --ink-success: #446b23;
+  --ink-warning: #8a5a00;
+  --color-error: #c23d24;
+  --color-info: #2a6f9f;
+  --color-error-content: #fff;
+  --color-info-content: #fff;
+}
+[data-theme="darkScheme"] {
+  --ink-primary: #f07070;
+  --ink-secondary: #86a5e8;
+  --ink-error: #ef7b5d;
+  --ink-info: #6faed4;
+  --ink-success: #79a94b;
+  --ink-warning: #efb24b;
+  --color-primary: #cb3030;
+  --color-secondary: #4468c0;
+}
+
+/* `--text-color-*` só vale para as classes text-*; bg-* e border-* seguem com a cor da marca. */
+@theme inline {
+  --text-color-primary: var(--ink-primary);
+  --text-color-secondary: var(--ink-secondary);
+  --text-color-error: var(--ink-error);
+  --text-color-info: var(--ink-info);
+  --text-color-success: var(--ink-success);
+  --text-color-warning: var(--ink-warning);
+}
+
+/* Texto de apoio: abaixo de 65% de opacidade não chega a 4,5:1.
+   Quem tem cor própria no hover continua com ela. */
+:root { --ink-muted: color-mix(in oklab, var(--color-base-content) 68%, transparent); }
+:is(
+  .text-base-content\/40,
+  .text-base-content\/45,
+  .text-base-content\/50,
+  .text-base-content\/55,
+  .text-base-content\/60
+):not([class*=" hover:text-"]:hover, .group:hover [class*="group-hover:text-"]) {
+  color: var(--ink-muted);
+}
+
+/* ---------- 2.4.7 / 2.4.11 Foco ---------- */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}
+/* Campos sem moldura própria (busca da mesa e do telão). */
+input.outline-none:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+/* Títulos que recebem foco por script ao trocar de etapa. */
+[tabindex="-1"]:focus { outline: none; }
+
+/* O foco não pode ficar atrás dos cabeçalhos fixos nem da barra de envio. */
+html { scroll-padding-block: 7rem 2rem; }
+html:has([data-action-bar]) { scroll-padding-bottom: 9rem; }
+
+/* ---------- 2.4.1 Pular para o conteúdo ---------- */
+.skip-link {
+  position: fixed;
+  left: 1rem;
+  top: 0;
+  z-index: 100;
+  padding: 0.75rem 1.25rem;
+  background: var(--color-base-content);
+  color: var(--color-base-100);
+  font-weight: 700;
+  transform: translateY(-110%);
+}
+.skip-link:focus { transform: translateY(1rem); }
+
+/* ---------- 1.4.10 Reflow em telas baixas ----------
+   Celular deitado ou zoom de 400%: barras fixas tomariam a tela toda. */
+@media (max-height: 30rem) {
+  .sticky:is(header, aside, .top-14, [role="tablist"]) { position: static; }
+  [data-action-bar] { position: static; }
+}
+
+/* ---------- 2.3.3 Movimento ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) .animate-pulse { animation: none; }
+}
+
+/* Pausa pedida na própria página. */
+:root[data-motion="off"] .animate-pulse,
+:root[data-motion="off"] .live-dot::before { animation: none; }
+
+/* ---------- Alto contraste do Windows ---------- */
+@media (forced-colors: active) {
+  :is([aria-checked="true"], [aria-selected="true"], [aria-pressed="true"], [aria-current="page"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

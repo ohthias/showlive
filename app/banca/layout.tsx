@@ -38,7 +38,7 @@ export default async function BancaLayout({ children }: { children: React.ReactN
           </form>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 pt-5">{children}</main>
+      <main id="conteudo" tabIndex={-1} className="mx-auto max-w-5xl px-4 pt-5">{children}</main>
     </div>
   );
 }

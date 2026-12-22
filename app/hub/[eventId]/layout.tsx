@@ -12,6 +12,13 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { eventSettings } from "@/db/schema";
 
+/** Só o apurador depende desta configuração; admins não pagam a consulta. */
+async function scorersCanEdit(eventId: string) {
+  const db = await getDb();
+  const [st] = await db.select({ ok: eventSettings.scorersCanEdit }).from(eventSettings).where(eq(eventSettings.eventId, eventId)).limit(1);
+  return !!st?.ok;
+}
+
 export default async function EventLayout({
   children,
   params,
@@ -24,9 +31,7 @@ export default async function EventLayout({
   const isAdmin = hasRole(role, "admin");
   const site = process.env.NEXT_PUBLIC_SHOWLIVE_URL ?? "";
   const label = formatLabel(event);
-  const db = await getDb();
-  const [st] = await db.select({ scorersCanEdit: eventSettings.scorersCanEdit }).from(eventSettings).where(eq(eventSettings.eventId, event.id)).limit(1);
-  const canEditScores = isAdmin || (role === "scorer" && !!st?.scorersCanEdit);
+  const canEditScores = isAdmin || (role === "scorer" && (await scorersCanEdit(event.id)));
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6">

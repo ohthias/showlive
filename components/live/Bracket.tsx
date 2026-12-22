@@ -23,7 +23,7 @@ export function Bracket({ playoffs, dense = false, f = FLL_FORMAT }: { playoffs:
       <div className="flex flex-col items-center justify-center gap-3 text-center">
         <span
           className={`grid ${dense ? "size-16" : "size-24"} place-items-center rounded-tl-3xl rounded-br-3xl`}
-          style={{ background: "var(--tv-accent, var(--color-accent))", color: "var(--tv-bg, var(--color-accent-content))" }}
+          style={{ background: "var(--tv-accent, var(--color-accent))", color: "var(--tv-on-accent, var(--color-accent-content))" }}
         >
           <Crown size={dense ? 30 : 44} />
         </span>
@@ -52,7 +52,7 @@ function Slot({ slot, dense, winner, f }: { slot: PlayoffSlot; dense: boolean; w
       }`}
       style={
         winner
-          ? { background: "var(--tv-accent, var(--color-accent))", color: "var(--tv-bg, var(--color-accent-content))" }
+          ? { background: "var(--tv-accent, var(--color-accent))", color: "var(--tv-on-accent, var(--color-accent-content))" }
           : { background: "color-mix(in oklab, currentColor 6%, transparent)" }
       }
     >

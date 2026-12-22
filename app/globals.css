@@ -9,7 +9,7 @@
 
 /* A Stage UI procura a Roboto em --font-roboto (next/font no RoboStage);
    aqui ela vem do @fontsource. */
-:root { --font-roboto: "Roboto Variable"; }
+:root { --font-roboto: "Roboto Variable", "Roboto Fallback"; }
 
 @layer components {
   /* Dentro de camada, para os utilitários rounded-* da Stage UI vencerem. */
@@ -36,7 +36,7 @@ body {
    ===================================================================== */
 
 @theme {
-  --font-sans: "Roboto Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Roboto Variable", "Roboto Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Roboto Mono Variable", ui-monospace, SFMono-Regular, monospace;
 }
 

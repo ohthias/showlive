@@ -24,6 +24,7 @@ import { ScreenBanner } from "./ScreenBanner";
 import { TimerDisplay } from "./TimerDisplay";
 import { QrBadge } from "./QrBadge";
 import { useWakeLock } from "@/hooks/useWakeLock";
+import { backgroundSrc } from "@/lib/live/background-src";
 import { bestLabel, formatClockTime, formatScore, formatValue, type ScoreFormat } from "@/lib/competition/format";
 import { computeAllianceRanking } from "@/lib/competition/alliance";
 import { activeScene, sanitizeScene, sceneFlags, type Scene } from "@/lib/live/scenes";
@@ -503,7 +504,7 @@ function Background({ theme, style }: { theme: EventTheme; style: TvStyle }) {
           {isVideo(theme.background) ? (
             <video className="absolute inset-0 size-full object-cover" src={theme.background} autoPlay loop muted playsInline />
           ) : (
-            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${theme.background})` }} />
+            <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url(${backgroundSrc(theme.background)})` }} />
           )}
           <div
             className={`absolute inset-0 ${theme.blur ? "backdrop-blur-md" : ""}`}

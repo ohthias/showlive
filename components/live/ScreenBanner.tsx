@@ -4,7 +4,7 @@ import { Megaphone, PartyPopper, TriangleAlert } from "lucide-react";
 import { useServerClock } from "@/hooks/useLiveEvent";
 import { messageVisible, type ScreenMessage } from "@/lib/live/screen";
 
-const ALERT = "#e5484d";
+const ALERT = "#c93338";
 
 /** O aviso atual da organização, em destaque no telão. Só um por vez. */
 export function ScreenBanner({

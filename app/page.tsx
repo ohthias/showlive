@@ -166,7 +166,7 @@ export default function Home() {
   return (
     <>
       <SiteHeader />
-      <main className="overflow-x-clip">
+      <main id="conteudo" tabIndex={-1} className="overflow-x-clip">
         {/* HERO */}
         <section className="relative isolate overflow-hidden px-6 pb-20 pt-14 sm:pt-20">
           <AnimatedBackground />
@@ -237,7 +237,7 @@ export default function Home() {
                         >
                           <Icon size={20} strokeWidth={1.8} />
                         </span>
-                        <span className="font-mono text-4xl font-bold text-base-content/15">{n}</span>
+                        <span className="font-mono text-4xl font-bold text-base-content/15" aria-hidden>{n}</span>
                       </div>
                       <h3 className="mt-6 text-xl font-black tracking-tight">{title}</h3>
                       <p className="mt-2 text-sm leading-6 text-base-content/65">{text}</p>
@@ -323,15 +323,15 @@ export default function Home() {
               <table className="table table-sm w-full table-fixed text-[13px] hyphens-auto max-sm:[&_td]:px-2.5 max-sm:[&_th]:px-2.5 sm:table-md sm:text-sm">
                 <thead>
                   <tr className="stage-label">
-                    <th className="w-[35%]" />
-                    <th className="w-[31%]">Antes</th>
-                    <th className="w-[34%] text-primary">Agora</th>
+                    <th scope="col" className="w-[35%]"><span className="sr-only">Item comparado</span></th>
+                    <th scope="col" className="w-[31%]">Antes</th>
+                    <th scope="col" className="w-[34%] text-primary">Agora</th>
                   </tr>
                 </thead>
                 <tbody>
                   {compare.map(({ item, before, now }) => (
                     <tr key={item}>
-                      <td className="font-medium break-words">{item}</td>
+                      <th scope="row" className="font-medium break-words">{item}</th>
                       <td className="text-base-content/55">
                         <Cell value={before} negative={item.startsWith("Nota duplicada")} />
                       </td>
@@ -352,14 +352,14 @@ export default function Home() {
           <Sparkle size={40} tone="accent" motion="spin" className="absolute bottom-12 right-[22%] hidden md:block" />
           <div className="relative mx-auto max-w-6xl">
             <div className="max-w-2xl">
-              <p className="stage-kicker text-white/50">/ PRONTO PARA O PRÓXIMO TORNEIO?</p>
+              <p className="stage-kicker text-white/70">/ PRONTO PARA O PRÓXIMO TORNEIO?</p>
               <h2 className="stage-display mt-3 text-4xl sm:text-6xl">
                 Crie o evento agora e{" "}
                 <Highlight variant="block" tone="accent">
                   teste com a equipe.
                 </Highlight>
               </h2>
-              <p className="mt-5 text-white/65">
+              <p className="mt-5 text-white/75">
                 Comece em modo preparação, faça uma rodada de ensaio e zere as notas antes do evento. É grátis com a sua
                 conta RoboStage.
               </p>

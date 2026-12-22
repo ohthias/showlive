@@ -168,22 +168,53 @@ export function resolveTvStyle(theme: EventTheme): TvStyle {
   return out;
 }
 
+function luminance(hex: string) {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+
+/** Razão de contraste da WCAG entre duas cores #rrggbb. */
+export function contrastRatio(a: string, b: string) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * Cor de texto sobre o destaque do tema: usa a cor de fundo do evento quando
+ * ela passa de 4,5:1; senão, preto ou branco, o que contrastar mais.
+ */
+export function readableOn(fill: string, preferred: string) {
+  if (contrastRatio(fill, preferred) >= 4.5) return preferred;
+  return contrastRatio(fill, "#000000") >= contrastRatio(fill, "#ffffff") ? "#000000" : "#ffffff";
+}
+
 const HEX = /^#[0-9a-f]{6}$/i;
 
 function pick<T extends string>(v: unknown, list: readonly { id: T }[], fallback: T | undefined): T | undefined {
   return list.some((o) => o.id === v) ? (v as T) : fallback;
 }
 
+/**
+ * Fundo do telão. Vai para dentro de `url(...)` no CSS, então aspas,
+ * parênteses e afins são codificados: sem isso um link montado de propósito
+ * injetaria outras regras de estilo na página.
+ */
+export function safeBackground(value: unknown): string | null {
+  const v = typeof value === "string" ? value.trim() : "";
+  if (/^\/images\/[\w/.-]+$/.test(v)) return v;
+  if (!/^https:\/\//i.test(v) || !URL.canParse(v)) return null;
+  const url = new URL(v).href.replace(/["'()\\;\s]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+  return url.length <= 500 ? url : null;
+}
+
 export function sanitizeTheme(input: Partial<EventTheme> | null | undefined, fallback: EventTheme): EventTheme {
   const colors = (input?.colors ?? fallback.colors).map((c, i) => (HEX.test(c) ? c : fallback.colors[i])) as EventTheme["colors"];
-  const bg = typeof input?.background === "string" && input.background.trim() ? input.background.trim() : null;
-  const safeBg = bg && (bg.startsWith("/images/") || /^https:\/\//.test(bg)) ? bg.slice(0, 500) : null;
   const logo = typeof input?.logoUrl === "string" && /^https:\/\//.test(input.logoUrl) ? input.logoUrl.slice(0, 500) : null;
   const op = Number(input?.patternOpacity ?? fallback.patternOpacity);
   return {
     preset: typeof input?.preset === "string" ? input.preset.slice(0, 40) : "custom",
     colors,
-    background: safeBg,
+    background: safeBackground(input?.background),
     blur: Boolean(input?.blur),
     logoUrl: logo,
     secondary: typeof input?.secondary === "string" && HEX.test(input.secondary) ? input.secondary : fallback.secondary,

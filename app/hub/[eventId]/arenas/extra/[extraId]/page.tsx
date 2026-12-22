@@ -6,6 +6,7 @@ import { blankChallenge } from "@/lib/competition/challenge";
 import { loadHubEvent } from "@/lib/live/hub-data";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Desafio extra" };
 
 /** Construtor de um desafio extra da OBR ("novo" cria um). */
 export default async function ExtraPage({ params }: { params: Promise<{ eventId: string; extraId: string }> }) {

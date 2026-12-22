@@ -39,24 +39,7 @@ export interface Mission {
   ["sub-mission"]?: SubMission[];
 }
 
-export const SEASONS = [
-  { id: "bioglow", label: "BioGlow", year: "2026/27" },
-  { id: "unearthed", label: "Unearthed", year: "2025/26" },
-  { id: "submerged", label: "Submerged", year: "2024/25" },
-  { id: "masterpiece", label: "Masterpiece", year: "2023/24" },
-] as const;
-
-export type SeasonId = (typeof SEASONS)[number]["id"];
-
 const data = missionsData as unknown as Record<string, Mission[]>;
-
-export function isSeason(value: string): value is SeasonId {
-  return SEASONS.some((s) => s.id === value);
-}
-
-export function seasonLabel(id: string): string {
-  return SEASONS.find((s) => s.id === id)?.label ?? id.toUpperCase();
-}
 
 export function getMissions(season: string): Mission[] {
   return data[season] ?? [];

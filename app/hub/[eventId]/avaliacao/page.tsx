@@ -7,6 +7,7 @@ import { loadHubEvent } from "@/lib/live/hub-data";
 import { judgingSettings, loadRooms, loadRubrics, loadSessions } from "@/lib/judging/judging";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Avaliação" };
 
 export default async function JudgingSchedulePage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;

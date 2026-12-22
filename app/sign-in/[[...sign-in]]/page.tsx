@@ -1,4 +1,5 @@
 import { SignIn } from "@clerk/nextjs";
+import { AccountProvider } from "@/components/auth/AccountProvider";
 import { AnimatedBackground, Logo } from "@/components/ui/brand";
 
 /**
@@ -12,7 +13,9 @@ export default function Page() {
       <AnimatedBackground />
       <div className="flex flex-col items-center gap-6">
         <Logo size="text-2xl" />
-        <SignIn />
+        <AccountProvider>
+          <SignIn />
+        </AccountProvider>
       </div>
     </main>
   );

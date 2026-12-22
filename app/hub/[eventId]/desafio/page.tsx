@@ -8,6 +8,7 @@ import { blankChallenge } from "@/lib/competition/challenge";
 import { loadHubEvent } from "@/lib/live/hub-data";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Desafio" };
 
 export default async function ChallengePage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;

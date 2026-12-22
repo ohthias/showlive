@@ -6,6 +6,7 @@ import { AlertTriangle, Download, FileText, Lock, LockOpen, Medal, Trophy } from
 import { setJudgingSettings } from "@/app/actions/judging";
 import { EmptyState, Panel } from "@/components/ui/brand";
 import { useToast } from "@/components/ui/Toast";
+import { arrowNav } from "@/lib/a11y/keyboard";
 import type { OverallRow, RubricRankingRow } from "@/lib/judging/rubric";
 import { pct } from "./shared";
 
@@ -97,13 +98,14 @@ export function JudgingResults({
             <input type="checkbox" className="toggle toggle-primary" checked={opt.includeRobotGame} disabled={busy} onChange={(e) => update({ includeRobotGame: e.target.checked })} />
           </label>
           {opt.includeRobotGame && (
-            <div className="mt-2 flex items-center gap-2 text-xs">
-              Peso da partida
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+              <span id="peso-partida">Peso da partida</span>
               <input
                 type="number"
                 min={0}
                 max={10}
                 step={0.5}
+                aria-labelledby="peso-partida"
                 className="input input-bordered input-xs w-20"
                 value={weight}
                 onChange={(e) => setWeight(Number(e.target.value))}
@@ -132,7 +134,7 @@ export function JudgingResults({
                 <span className="flex-1">
                   <b>{p.teamName}</b> ({p.roomName}) — falta enviar: {p.missing.map((id) => rubricName.get(id) ?? "?").join(", ")}
                 </span>
-                <Link href={`/hub/${eventId}/avaliacao/sessao/${p.sessionId}`} className="link text-xs">
+                <Link href={`/hub/${eventId}/avaliacao/sessao/${p.sessionId}`} className="link text-xs" aria-label={`Abrir ficha de ${p.teamName}`}>
                   abrir
                 </Link>
               </li>
@@ -150,7 +152,7 @@ export function JudgingResults({
           </button>
         }
       >
-        <div role="tablist" className="mb-4 flex flex-wrap gap-1">
+        <div role="tablist" aria-label="Classificação por rubrica" onKeyDown={arrowNav} className="mb-4 flex flex-wrap gap-1">
           <button type="button" role="tab" aria-selected={tab === "overall"} className={`btn btn-xs ${tab === "overall" ? "btn-neutral" : "btn-ghost"}`} onClick={() => setTab("overall")}>
             <Trophy size={12} /> Geral
           </button>
@@ -162,20 +164,22 @@ export function JudgingResults({
         </div>
 
         {tab === "overall" ? (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Classificação da avaliação" tabIndex={0}>
             <table className="table table-sm">
               <thead>
                 <tr>
-                  <th className="w-10">#</th>
-                  <th>Equipe</th>
+                  <th scope="col" aria-label="Posição" className="w-10">#</th>
+                  <th scope="col">Equipe</th>
                   {rubrics.map((r) => (
-                    <th key={r.id} className="text-right">
+                    <th scope="col" key={r.id} className="text-right">
                       {r.name}
                     </th>
                   ))}
-                  {opt.includeRobotGame && <th className="text-right">Partida</th>}
-                  <th className="text-right">Geral</th>
-                  <th />
+                  {opt.includeRobotGame && <th scope="col" className="text-right">Partida</th>}
+                  <th scope="col" className="text-right">Geral</th>
+                  <th scope="col">
+                    <span className="sr-only">Fichas da equipe</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -195,7 +199,7 @@ export function JudgingResults({
                     {opt.includeRobotGame && <td className="text-right font-mono">{pct(r.robotGame)}</td>}
                     <td className="text-right font-mono font-bold">{pct(r.overall)}</td>
                     <td className="text-right">
-                      <Link href={`/hub/${eventId}/avaliacao/resultados/${r.team.id}`} className="btn btn-ghost btn-xs" title="Fichas e retorno da equipe">
+                      <Link href={`/hub/${eventId}/avaliacao/resultados/${r.team.id}`} className="btn btn-ghost btn-xs" title="Fichas e retorno da equipe" aria-label={`Fichas e retorno de ${r.team.name}`}>
                         <FileText size={13} />
                       </Link>
                     </td>
@@ -208,16 +212,18 @@ export function JudgingResults({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Classificação da avaliação" tabIndex={0}>
             <table className="table table-sm">
               <thead>
                 <tr>
-                  <th className="w-10">#</th>
-                  <th>Equipe</th>
-                  <th className="text-right">Pontos</th>
-                  <th className="text-right">%</th>
-                  <th className="text-right">Fichas</th>
-                  <th />
+                  <th scope="col" aria-label="Posição" className="w-10">#</th>
+                  <th scope="col">Equipe</th>
+                  <th scope="col" className="text-right">Pontos</th>
+                  <th scope="col" className="text-right">%</th>
+                  <th scope="col" className="text-right">Fichas</th>
+                  <th scope="col">
+                    <span className="sr-only">Fichas da equipe</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -232,7 +238,7 @@ export function JudgingResults({
                     <td className="text-right font-mono font-bold">{pct(r.percent)}</td>
                     <td className="text-right font-mono">{r.sheets}</td>
                     <td className="text-right">
-                      <Link href={`/hub/${eventId}/avaliacao/resultados/${r.team.id}`} className="btn btn-ghost btn-xs" title="Fichas e retorno da equipe">
+                      <Link href={`/hub/${eventId}/avaliacao/resultados/${r.team.id}`} className="btn btn-ghost btn-xs" title="Fichas e retorno da equipe" aria-label={`Fichas e retorno de ${r.team.name}`}>
                         <FileText size={13} />
                       </Link>
                     </td>

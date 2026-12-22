@@ -8,6 +8,7 @@ import { cornerBtn, Panel } from "@/components/ui/brand";
 import { useToast } from "@/components/ui/Toast";
 import type { EventTheme } from "@/db/schema";
 import type { LiveSettings } from "@/lib/live/live-types";
+import { backgroundSrc } from "@/lib/live/background-src";
 import {
   BG_STYLES,
   CORNERS,
@@ -109,7 +110,7 @@ export function ThemeEditor({
                     style={{ background: bg, color: text, ["--tv-text" as string]: text }}
                   >
                     {p.theme.background && !isVideo(p.theme.background) && (
-                      <span className="absolute inset-0 bg-cover bg-center opacity-45" style={{ backgroundImage: `url(${p.theme.background})` }} />
+                      <span className="absolute inset-0 bg-cover bg-center opacity-45" style={{ backgroundImage: `url(${backgroundSrc(p.theme.background)})` }} />
                     )}
                     {!p.theme.background && (
                       <span

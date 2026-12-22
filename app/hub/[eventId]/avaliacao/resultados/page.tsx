@@ -10,6 +10,7 @@ import { rankOverall, rankRubric, roomRubrics } from "@/lib/judging/rubric";
 import { buildSnapshot } from "@/lib/live/snapshot";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Resultados da avaliação" };
 
 export default async function JudgingResultsPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;

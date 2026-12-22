@@ -17,7 +17,7 @@ export function JudgingTabs({ eventId, isAdmin }: { eventId: string; isAdmin: bo
   // A ficha de uma sessão é uma tela própria, sem abas.
   if (path.startsWith(`${base}/sessao/`)) return null;
   return (
-    <nav aria-label="Avaliação" className="mb-5 flex gap-1 overflow-x-auto border-b border-base-300">
+    <nav aria-label="Seções da avaliação" className="mb-5 flex gap-1 overflow-x-auto border-b border-base-300">
       {TABS.filter((t) => isAdmin || !t.admin).map(({ href, label, icon: Icon }) => {
         const full = base + href;
         const active = href ? path.startsWith(full) : path === base;

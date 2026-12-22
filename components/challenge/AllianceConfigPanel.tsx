@@ -55,6 +55,7 @@ export function AllianceConfigPanel({
           <button
             key={mode}
             type="button"
+            aria-pressed={a.mode === mode}
             onClick={() =>
               set(
                 mode === "coop"
@@ -73,7 +74,7 @@ export function AllianceConfigPanel({
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <label>
+        <div role="group" aria-label="Equipes por aliança">
           <span className="flex items-center gap-1 text-xs font-medium">
             <Users size={12} /> Equipes por aliança
           </span>
@@ -82,6 +83,7 @@ export function AllianceConfigPanel({
               <button
                 key={n}
                 type="button"
+                aria-pressed={a.teamsPerAlliance === n}
                 onClick={() => set({ teamsPerAlliance: n })}
                 className={`btn join-item btn-sm flex-1 ${a.teamsPerAlliance === n ? "btn-neutral" : "btn-outline border-base-300"}`}
               >
@@ -89,7 +91,7 @@ export function AllianceConfigPanel({
               </button>
             ))}
           </div>
-        </label>
+        </div>
         {numInput("Partidas por equipe (cronograma)", a.matchesPerTeam, (n) => set({ matchesPerTeam: n }), { min: 1, max: ALLIANCE_LIMITS.matchesPerTeam })}
         {numInput("Descartar as N piores partidas", a.dropLowest, (n) => set({ dropLowest: n }), { min: 0, max: ALLIANCE_LIMITS.dropLowest })}
       </div>
@@ -200,20 +202,20 @@ export function AllianceConfigPanel({
               <li key={t} className="flex items-center gap-1 rounded-tl-md rounded-br-md bg-base-200/70 px-2 py-1 text-sm">
                 <span className="w-5 font-mono text-xs text-base-content/50">{i + 1}.</span>
                 <span className="flex-1">{tiebreakerLabel(t)}</span>
-                <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={() => moveTb(i, -1)} disabled={i === 0} aria-label="Subir">
+                <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={() => moveTb(i, -1)} disabled={i === 0} aria-label={`Subir ${tiebreakerLabel(t)}`}>
                   <ArrowUp size={12} />
                 </button>
-                <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={() => moveTb(i, 1)} disabled={i === a.tiebreakers.length - 1} aria-label="Descer">
+                <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={() => moveTb(i, 1)} disabled={i === a.tiebreakers.length - 1} aria-label={`Descer ${tiebreakerLabel(t)}`}>
                   <ArrowDown size={12} />
                 </button>
-                <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={() => set({ tiebreakers: a.tiebreakers.filter((x) => x !== t) })} aria-label="Remover">
+                <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={() => set({ tiebreakers: a.tiebreakers.filter((x) => x !== t) })} aria-label={`Remover ${tiebreakerLabel(t)}`}>
                   <Trash2 size={12} />
                 </button>
               </li>
             ))}
           </ol>
           {tbOptions.length > 0 && a.tiebreakers.length < ALLIANCE_LIMITS.tiebreakers && (
-            <select className="select select-bordered select-xs mt-1" value="" onChange={(e) => e.target.value && set({ tiebreakers: [...a.tiebreakers, e.target.value] })}>
+            <select className="select select-bordered select-xs mt-1" aria-label="Adicionar desempate" value="" onChange={(e) => e.target.value && set({ tiebreakers: [...a.tiebreakers, e.target.value] })}>
               <option value="">+ desempate</option>
               {tbOptions.map((t) => (
                 <option key={t} value={t}>

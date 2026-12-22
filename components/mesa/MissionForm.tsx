@@ -2,6 +2,7 @@
 
 import { memo } from "react";
 import { AlertTriangle, Ban } from "lucide-react";
+import { arrowNav } from "@/lib/a11y/keyboard";
 import type { Mission } from "@/lib/competition/missions";
 import { MissionImage } from "./MissionImage";
 import { computeMissionBreakdown, NON_SCORING_MISSIONS, type MissionResponses, type RoundResponses } from "@/lib/competition/scoring";
@@ -64,10 +65,11 @@ const MissionCard = memo(function MissionCard({
         >
           {mission.id}
         </span>
-        <h3 className="flex-1 text-sm font-bold uppercase tracking-tight sm:text-base">{mission.name}</h3>
+        <h2 className="min-w-0 flex-1 break-words text-sm font-bold uppercase tracking-tight sm:text-base">{mission.name}</h2>
         {mission.equipaments && (
           <span className="tooltip tooltip-left" data-tip="Sem equipamento tocando no fim da partida">
-            <Ban size={18} className="text-warning" />
+            <Ban size={18} className="text-warning" aria-hidden />
+            <span className="sr-only">Sem equipamento tocando no fim da partida</span>
           </span>
         )}
         {!nonScoring && (
@@ -159,7 +161,7 @@ function Part({
       </div>
       {note && <p className="mt-1 text-xs text-base-content/55">{note}</p>}
       {warning && <p className="mt-1 text-xs font-medium text-warning">{warning}</p>}
-      <div className="mt-2.5 flex flex-wrap items-center gap-2" role="radiogroup">
+      <div className="mt-2.5 flex flex-wrap items-center gap-2" role="radiogroup" aria-label={text} onKeyDown={arrowNav}>
         {options.map((label, idx) => {
           const active = value === idx;
           return (

@@ -36,6 +36,7 @@ export function TeamsManager({ eventId, teams }: { eventId: string; teams: Team[
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={9}
+            aria-label="Lista de equipes, uma por linha"
             placeholder={"Uma por linha. Exemplos:\nRobôs do Sertão\n12345 - Mecatrônicos\n54321; LEGOlândia; Escola Estadual X"}
             className="textarea textarea-bordered w-full font-mono text-sm leading-6"
           />
@@ -95,9 +96,9 @@ function TeamRow({ eventId, team }: { eventId: string; team: Team }) {
   if (editing) {
     return (
       <li className="grid gap-2 py-3 sm:grid-cols-[90px_1fr_1fr_auto]">
-        <input className="input input-bordered input-sm" placeholder="Nº" value={form.number} onChange={(e) => setForm({ ...form, number: e.target.value })} />
-        <input className="input input-bordered input-sm" autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <input className="input input-bordered input-sm" placeholder="Escola / organização" value={form.organization} onChange={(e) => setForm({ ...form, organization: e.target.value })} />
+        <input className="input input-bordered input-sm" placeholder="Nº" aria-label="Número da equipe" value={form.number} onChange={(e) => setForm({ ...form, number: e.target.value })} />
+        <input className="input input-bordered input-sm" aria-label="Nome da equipe" autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <input className="input input-bordered input-sm" placeholder="Escola / organização" aria-label="Escola ou organização" value={form.organization} onChange={(e) => setForm({ ...form, organization: e.target.value })} />
         <div className="flex gap-1">
           <button type="button" className="btn btn-sm btn-primary btn-square" onClick={save} disabled={pending} aria-label="Salvar">
             <Check size={15} />
@@ -111,15 +112,15 @@ function TeamRow({ eventId, team }: { eventId: string; team: Team }) {
   }
 
   return (
-    <li className={`flex items-center gap-3 py-2.5 ${pending ? "opacity-50" : ""}`}>
+    <li className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 ${pending ? "opacity-50" : ""}`}>
       <span className="grid h-8 min-w-12 place-items-center rounded-tl-md rounded-br-md bg-base-200 px-2 font-mono text-xs font-bold">
         {team.number ?? "—"}
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{team.name}</p>
-        {team.organization && <p className="truncate text-xs text-base-content/55">{team.organization}</p>}
+      <div className="min-w-0 flex-1 basis-40">
+        <p className="break-words font-medium">{team.name}</p>
+        {team.organization && <p className="break-words text-xs text-base-content/55">{team.organization}</p>}
       </div>
-      <span className="font-mono text-xs text-base-content/45">{team.scores} nota(s)</span>
+      <span className="ml-auto font-mono text-xs text-base-content/45">{team.scores} nota(s)</span>
       <button type="button" className="btn btn-ghost btn-sm btn-square" onClick={() => setEditing(true)} aria-label={`Editar ${team.name}`}>
         <Pencil size={15} />
       </button>

@@ -59,10 +59,19 @@ export function EnterCodeForm({ initialCode = "", compact = false }: { initialCo
             </p>
           </div>
         </div>
+        <label htmlFor="code-name" className="block text-sm font-bold">
+          Seu nome
+          <span className="block text-xs font-normal text-base-content/65">
+            {judge ? "Aparece nas fichas de avaliação." : "Aparece no histórico das notas."}
+          </span>
+        </label>
         <input
+          id="code-name"
           autoFocus
+          autoComplete="name"
+          aria-invalid={!!error}
+          aria-describedby={error ? "code-error" : undefined}
           className="input input-lg input-bordered w-full"
-          placeholder={judge ? "Seu nome (aparece nas fichas de avaliação)" : "Seu nome (aparece no histórico das notas)"}
           value={name}
           maxLength={30}
           onChange={(e) => setName(e.target.value)}
@@ -88,6 +97,8 @@ export function EnterCodeForm({ initialCode = "", compact = false }: { initialCo
       </label>
       <input
         id="code"
+        aria-invalid={!!error}
+        aria-describedby={error ? "code-error" : undefined}
         autoComplete="off"
         autoCapitalize="characters"
         spellCheck={false}
@@ -103,12 +114,13 @@ export function EnterCodeForm({ initialCode = "", compact = false }: { initialCo
       <button
         className={`btn btn-primary ${compact ? "btn-lg" : "btn-lg w-full"} ${cornerBtn} ${ctaShadow}`}
         disabled={pending || code.length < 6}
+        aria-label={compact ? "Entrar com o código" : undefined}
       >
         {pending ? <span className="loading loading-spinner" /> : compact ? <ArrowRight size={20} /> : <>Entrar <ArrowRight size={18} /></>}
       </button>
       {!compact && (
         <p className="flex items-center justify-center gap-2 text-xs text-base-content/50">
-          <Tv size={13} /> Evento abre o telão · mesa abre a arbitragem · sala abre a avaliação
+          <Tv size={13} className="shrink-0" /> Evento abre o telão · mesa abre a arbitragem · sala abre a avaliação
         </p>
       )}
     </form>
@@ -119,8 +131,8 @@ export function EnterCodeForm({ initialCode = "", compact = false }: { initialCo
 
 function ErrorLine({ text }: { text: string }) {
   return (
-    <p className="flex items-center gap-2 text-sm text-error" role="alert">
-      <AlertCircle size={16} /> {text}
+    <p id="code-error" className="flex items-center gap-2 text-sm text-error" role="alert">
+      <AlertCircle size={16} className="shrink-0" /> {text}
     </p>
   );
 }

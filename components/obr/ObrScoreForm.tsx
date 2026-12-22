@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Flag, Minus, Plus, Sparkles, TimerReset } from "lucide-react";
+import { arrowNav } from "@/lib/a11y/keyboard";
 import { checkpointRate, HAZARDS, MAX_MORTAS, MAX_VIVAS, scoreObr, type ObrArena, type ObrResponses } from "@/lib/obr/obr";
 import { formatSeconds } from "@/lib/competition/format";
 
@@ -37,6 +38,7 @@ export function ObrScoreForm({
                 </p>
               </div>
               <Stepper
+                label={h.label}
                 value={value.hazards[h.key] ?? 0}
                 max={arena.hazards[h.key]}
                 onChange={(v) => set({ hazards: { ...value.hazards, [h.key]: v } })}
@@ -54,7 +56,7 @@ export function ObrScoreForm({
               <p className="text-sm font-medium">
                 Seção {i + 1} <span className="font-mono text-xs text-base-content/55">· {tiles} ladrilhos</span>
               </p>
-              <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup">
+              <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label={`Tentativa em que superou a seção ${i + 1}`} onKeyDown={arrowNav}>
                 {[0, 1, 2, 3, 4].map((att) => {
                   const active = (value.sections[i] ?? 0) === att;
                   return (
@@ -78,9 +80,9 @@ export function ObrScoreForm({
       </Card>
 
       <Card title="Chegada" right={`${b.chegada + b.start} pts`}>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Chegada">
           {[false, true].map((v) => (
-            <button key={String(v)} type="button" className={btn(value.chegada === v)} onClick={() => set({ chegada: v })}>
+            <button key={String(v)} type="button" aria-pressed={value.chegada === v} className={btn(value.chegada === v)} onClick={() => set({ chegada: v })}>
               {v ? "Chegou à sala de resgate" : "Não chegou"}
             </button>
           ))}
@@ -90,20 +92,20 @@ export function ObrScoreForm({
             <p className="text-sm font-medium">Falhas de progresso</p>
             <p className="font-mono text-xs text-base-content/55">−5 pts cada na chegada</p>
           </div>
-          <Stepper value={value.falhas} max={30} onChange={(v) => set({ falhas: v })} />
+          <Stepper label="Falhas de progresso" value={value.falhas} max={30} onChange={(v) => set({ falhas: v })} />
         </div>
         {arena.startTile && <p className="mt-2 text-xs text-base-content/55">Ladrilho de saída: +5 pts.</p>}
       </Card>
 
       <Card title="Sala de resgate" right={b.multiplier > 1 ? `×${b.multiplier.toFixed(3).replace(/0+$/, "").replace(".", ",")}` : "×1"}>
         <Row label="Vítimas vivas na área verde" hint="×1,3 cada · máx. 2">
-          <Stepper value={value.vivas} max={MAX_VIVAS} onChange={(v) => set({ vivas: v, invertidas: Math.min(value.invertidas, MAX_VIVAS + MAX_MORTAS - v - value.mortas) })} />
+          <Stepper label="Vítimas vivas na área verde" value={value.vivas} max={MAX_VIVAS} onChange={(v) => set({ vivas: v, invertidas: Math.min(value.invertidas, MAX_VIVAS + MAX_MORTAS - v - value.mortas) })} />
         </Row>
         <Row label="Vítima morta na área vermelha" hint="×1,3 · máx. 1">
-          <Stepper value={value.mortas} max={MAX_MORTAS} onChange={(v) => set({ mortas: v, invertidas: Math.min(value.invertidas, MAX_VIVAS + MAX_MORTAS - value.vivas - v) })} />
+          <Stepper label="Vítima morta na área vermelha" value={value.mortas} max={MAX_MORTAS} onChange={(v) => set({ mortas: v, invertidas: Math.min(value.invertidas, MAX_VIVAS + MAX_MORTAS - value.vivas - v) })} />
         </Row>
         <Row label="Vítimas na área trocada" hint="×1,1 cada">
-          <Stepper value={value.invertidas} max={Math.max(0, maxInv)} onChange={(v) => set({ invertidas: v })} />
+          <Stepper label="Vítimas na área trocada" value={value.invertidas} max={Math.max(0, maxInv)} onChange={(v) => set({ invertidas: v })} />
         </Row>
         {arena.surpriseEnabled && (
           <div className="mt-3 rounded-tl-xl rounded-br-xl border border-accent/50 bg-accent/10 p-3">
@@ -141,7 +143,7 @@ function Card({ title, right, children }: { title: string; right?: string; child
   return (
     <article className="rounded-tl-2xl rounded-br-2xl border border-base-300 bg-base-100">
       <header className="flex items-center justify-between gap-3 border-b border-base-300 px-4 py-3">
-        <h3 className="text-sm font-bold sm:text-base">{title}</h3>
+        <h2 className="text-sm font-bold sm:text-base">{title}</h2>
         {right && <span className="font-mono text-sm font-bold text-primary">{right}</span>}
       </header>
       <div className="p-4">{children}</div>
@@ -161,14 +163,14 @@ function Row({ label, hint, children }: { label: string; hint: string; children:
   );
 }
 
-function Stepper({ value, max, onChange }: { value: number; max: number; onChange: (v: number) => void }) {
+function Stepper({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (v: number) => void }) {
   return (
-    <div className="join">
-      <button type="button" className="btn join-item btn-square" disabled={value <= 0} onClick={() => onChange(value - 1)} aria-label="Menos">
+    <div className="join shrink-0" role="group" aria-label={label}>
+      <button type="button" className="btn join-item btn-square" disabled={value <= 0} onClick={() => onChange(value - 1)} aria-label={`Diminuir ${label}`}>
         <Minus size={16} />
       </button>
-      <span className="join-item grid w-14 place-items-center border-y border-base-300 bg-base-100 font-mono text-lg font-bold">{value}</span>
-      <button type="button" className="btn join-item btn-square" disabled={value >= max} onClick={() => onChange(value + 1)} aria-label="Mais">
+      <span aria-live="polite" className="join-item grid w-14 place-items-center border-y border-base-300 bg-base-100 font-mono text-lg font-bold">{value}</span>
+      <button type="button" className="btn join-item btn-square" disabled={value >= max} onClick={() => onChange(value + 1)} aria-label={`Aumentar ${label}`}>
         <Plus size={16} />
       </button>
     </div>
@@ -193,12 +195,14 @@ function TimeField({ value, disabled, onChange }: { value: number | null; disabl
   };
   const running = start !== null ? (performance.now() - start) / 1000 : null;
   return (
-    <div className={`flex flex-wrap items-center gap-2 ${disabled ? "pointer-events-none opacity-40" : ""}`}>
+    <div className={`flex flex-wrap items-center gap-2 ${disabled ? "opacity-60" : ""}`}>
       <input
         value={running !== null ? formatSeconds(running, 0) : text}
         readOnly={running !== null}
         inputMode="decimal"
         placeholder="m:ss"
+        aria-label="Tempo da rodada, em minutos e segundos"
+        disabled={disabled}
         onChange={(e) => {
           setText(e.target.value);
           onChange(parse(e.target.value));
@@ -206,7 +210,7 @@ function TimeField({ value, disabled, onChange }: { value: number | null; disabl
         className="input input-bordered input-lg w-36 font-mono text-2xl font-bold tabular-nums"
       />
       {start === null ? (
-        <button type="button" className={btn(false)} onClick={() => setStart(performance.now())}>
+        <button type="button" disabled={disabled} className={btn(false)} onClick={() => setStart(performance.now())}>
           <TimerReset size={16} /> Cronometrar
         </button>
       ) : (

@@ -50,7 +50,7 @@ export function ApprovalQueue({ snapshot: s, canEdit }: { snapshot: LiveSnapshot
             return (
               <li key={`${x.teamId}:${x.roundId}`} className="flex flex-wrap items-center gap-3 py-2.5">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">
+                  <p className="break-words text-sm font-medium">
                     {name(x.teamId)} · {r?.name}
                   </p>
                   <p className="truncate text-xs text-base-content/55">{x.by}</p>
@@ -61,7 +61,7 @@ export function ApprovalQueue({ snapshot: s, canEdit }: { snapshot: LiveSnapshot
                     <button
                       type="button"
                       className="btn btn-xs btn-success btn-square"
-                      aria-label="Aprovar"
+                      aria-label={`Aprovar nota de ${name(x.teamId)}, ${r?.name}`}
                       disabled={pending}
                       onClick={() => act(() => approveScores(s.event.id, [{ teamId: x.teamId, roundId: x.roundId }]))}
                     >
@@ -70,7 +70,7 @@ export function ApprovalQueue({ snapshot: s, canEdit }: { snapshot: LiveSnapshot
                     <button
                       type="button"
                       className="btn btn-xs btn-ghost btn-square text-error"
-                      aria-label="Rejeitar"
+                      aria-label={`Rejeitar nota de ${name(x.teamId)}, ${r?.name}`}
                       disabled={pending}
                       onClick={async () => {
                         const ok = await confirm({

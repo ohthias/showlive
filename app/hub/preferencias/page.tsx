@@ -5,12 +5,13 @@ import { PreferencesForm } from "@/components/hub/PreferencesForm";
 import { loadPrefs } from "@/lib/live/hub-data";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Preferências" };
 
 export default async function PreferencesPage() {
   const { userId } = await auth();
   const prefs = await loadPrefs(userId!);
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <main id="conteudo" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <Link href="/hub" className="inline-flex items-center gap-1 text-xs text-base-content/55 hover:text-base-content">
         <ArrowLeft size={13} /> Meus eventos
       </Link>

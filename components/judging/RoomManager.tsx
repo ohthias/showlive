@@ -41,8 +41,8 @@ export function RoomManager({ eventId, live, site, rubrics, rooms }: { eventId: 
           live ? "border-primary/40 bg-primary/5" : "border-dashed border-base-content/25 bg-base-100"
         }`}
       >
-        <KeyRound size={20} className={live ? "mt-0.5 text-primary" : "mt-0.5 text-base-content/50"} />
-        <p className="text-sm">
+        <KeyRound size={20} className={live ? "mt-0.5 shrink-0 text-primary" : "mt-0.5 shrink-0 text-base-content/50"} />
+        <p className="min-w-0 text-sm [overflow-wrap:anywhere]">
           {live ? (
             <>
               <b>Evento ao vivo — códigos das salas ativos.</b> A banca entra em <span className="font-mono">{site.replace(/^https?:\/\//, "")}/entrar</span>{" "}
@@ -59,7 +59,7 @@ export function RoomManager({ eventId, live, site, rubrics, rooms }: { eventId: 
 
       <Panel kicker={`/ ${rooms.length} SALA(S)`} title="Salas de avaliação">
         <form onSubmit={add} className="mb-4 flex gap-2">
-          <input className="input input-bordered input-sm flex-1" placeholder={`Sala ${rooms.length + 1}`} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+          <input aria-label="Nome da nova sala" className="input input-bordered input-sm min-w-0 flex-1" placeholder={`Sala ${rooms.length + 1}`} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
           <button className={`btn btn-sm btn-primary ${cornerBtn}`} disabled={pending}>
             <Plus size={15} /> Adicionar sala
           </button>
@@ -121,7 +121,7 @@ function RoomRow({ eventId, room, rubrics, live, site }: { eventId: string; room
               setEditingName(false);
             }}
           >
-            <input className="input input-bordered input-sm flex-1" autoFocus value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+            <input aria-label="Nome da sala" className="input input-bordered input-sm min-w-0 flex-1" autoFocus value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
             <button className="btn btn-sm btn-primary btn-square" aria-label="Salvar nome">
               <Check size={15} />
             </button>
@@ -130,10 +130,10 @@ function RoomRow({ eventId, room, rubrics, live, site }: { eventId: string; room
             </button>
           </form>
         ) : (
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-44">
             <p className="flex items-center gap-2 font-bold">
               {room.name}
-              <button type="button" className="btn btn-ghost btn-xs btn-square" onClick={() => setEditingName(true)} aria-label={`Renomear ${room.name}`}>
+              <button type="button" className="btn btn-ghost btn-sm btn-square shrink-0" onClick={() => setEditingName(true)} aria-label={`Renomear ${room.name}`}>
                 <Pencil size={13} />
               </button>
             </p>
@@ -154,12 +154,12 @@ function RoomRow({ eventId, room, rubrics, live, site }: { eventId: string; room
           <span className="font-mono text-[11px] text-base-content/45">{live ? "sem código" : "código ao ficar ao vivo"}</span>
         )}
         {live && (
-          <button type="button" className="btn btn-ghost btn-sm btn-square" onClick={() => act(() => rotateRoomCode(eventId, room.id))} title="Trocar código" aria-label="Trocar código">
+          <button type="button" className="btn btn-ghost btn-sm btn-square" onClick={() => act(() => rotateRoomCode(eventId, room.id))} title="Trocar código" aria-label={`Trocar código da ${room.name}`}>
             <RefreshCw size={15} />
           </button>
         )}
         <label className="flex cursor-pointer items-center gap-2 text-xs">
-          <input type="checkbox" className="toggle toggle-sm toggle-primary" checked={room.active} onChange={(e) => act(() => updateRoom(eventId, room.id, { active: e.target.checked }))} />
+          <input type="checkbox" aria-label={`${room.name} ativa`} className="toggle toggle-sm toggle-primary" checked={room.active} onChange={(e) => act(() => updateRoom(eventId, room.id, { active: e.target.checked }))} />
           Ativa
         </label>
         <button type="button" className="btn btn-ghost btn-sm btn-square text-error" onClick={remove} aria-label={`Apagar ${room.name}`}>

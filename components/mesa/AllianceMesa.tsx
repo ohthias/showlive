@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Clock, LayoutDashboard, Lock, LogOut, Megaphone, PauseCircle, Send, Swords, Trophy, WifiOff } from "lucide-react";
 import { leaveMesa } from "@/app/actions/access";
@@ -15,6 +15,7 @@ import { useLiveEvent } from "@/hooks/useLiveEvent";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { computeAllianceRanking, scoreMatch, type TeamMatchFlag } from "@/lib/competition/alliance";
 import type { Challenge, CustomResponses } from "@/lib/competition/challenge";
+import { arrowNav } from "@/lib/a11y/keyboard";
 import type { LiveSnapshot, LiveTeam } from "@/lib/live/live-types";
 import { MesaDeviceMenu, useMesaDevicePrefs } from "./MesaDevice";
 
@@ -109,6 +110,15 @@ export function AllianceMesa({
   const canTimer = via === "member" || s.settings.volunteersControlTimer;
   const canSeeRanking = via === "member" || s.settings.volunteersSeeRanking;
 
+  // Ao trocar de etapa o foco vai para o título novo, em vez de se perder.
+  const step = done ? "enviada" : match ? "sumula" : "partida";
+  const lastStep = useRef(step);
+  useEffect(() => {
+    if (lastStep.current === step) return;
+    lastStep.current = step;
+    document.getElementById("mesa-titulo")?.focus({ preventScroll: true });
+  }, [step]);
+
   const send = async () => {
     if (!match || !preview) return;
     const miss = [...missing(draft.red).map((m) => `Vermelha: ${m}`), ...(versus ? missing(draft.blue).map((m) => `Azul: ${m}`) : [])];
@@ -169,7 +179,7 @@ export function AllianceMesa({
                 </Tag>
               )}
             </div>
-            <p className="mt-1 truncate text-sm font-bold">{s.event.name}</p>
+            <p className="mt-1 line-clamp-2 break-words text-sm font-bold sm:line-clamp-1">{s.event.name}</p>
             <p className="truncate text-xs text-base-content/55">{scorerLabel}</p>
           </div>
           {canTimer ? (
@@ -192,7 +202,7 @@ export function AllianceMesa({
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 pb-44 pt-5">
+      <main id="conteudo" tabIndex={-1} className="mx-auto max-w-4xl px-4 pb-44 pt-5">
         {s.settings.mesaNotice && (
           <div className="mb-4 flex items-start gap-3 rounded-tl-2xl rounded-br-2xl border-2 border-info bg-info/10 p-4" role="status">
             <Megaphone className="mt-0.5 shrink-0 text-info" size={20} />
@@ -220,14 +230,16 @@ export function AllianceMesa({
         {done ? (
           <section className="rounded-tl-3xl rounded-br-3xl border-2 border-base-content bg-base-100 p-8 text-center shadow-[8px_8px_0_0_var(--color-primary)]">
             <CheckCircle2 size={44} className="mx-auto text-success" />
-            <p className="kicker mt-4">/ RESULTADO ENVIADO · Q{done.number}</p>
+            <h1 id="mesa-titulo" tabIndex={-1} className="kicker mt-4">
+              / RESULTADO ENVIADO · Q{done.number}
+            </h1>
             {done.blue === null ? (
               <p className="mt-3 font-mono text-6xl font-black tabular-nums text-primary">{done.red}</p>
             ) : (
               <p className="mt-3 flex items-center justify-center gap-4 font-mono text-5xl font-black tabular-nums">
-                <span className="text-error">{done.red}</span>
-                <span className="text-2xl opacity-40">×</span>
-                <span className="text-info">{done.blue}</span>
+                <span className="text-error"><span className="sr-only">Vermelha: </span>{done.red}</span>
+                <span aria-hidden className="text-2xl opacity-40">×</span>
+                <span className="text-info"><span className="sr-only">Azul: </span>{done.blue}</span>
               </p>
             )}
             {done.pending && <p className="mt-3 text-sm text-warning">Aguardando aprovação da organização antes do telão.</p>}
@@ -240,7 +252,7 @@ export function AllianceMesa({
           <section>
             {canSeeRanking && (
               <div className="mb-4">
-                <button type="button" className="btn btn-sm btn-ghost -ml-2" onClick={() => setShowRanking((v) => !v)}>
+                <button type="button" className="btn btn-sm btn-ghost -ml-2" aria-expanded={showRanking} onClick={() => setShowRanking((v) => !v)}>
                   <Trophy size={15} /> {showRanking ? "Ocultar classificação" : "Ver classificação"}
                 </button>
                 {showRanking && <MiniRanking snapshot={s} />}
@@ -249,7 +261,7 @@ export function AllianceMesa({
             <div className="flex items-end justify-between gap-3">
               <div>
                 <p className="kicker">/ PASSO 1</p>
-                <h1 className="text-2xl font-bold tracking-tight">Qual partida está na arena?</h1>
+                <h1 id="mesa-titulo" tabIndex={-1} className="text-2xl font-bold tracking-tight">Qual partida está na arena?</h1>
               </div>
               <span className="font-mono text-xs text-base-content/55">{open.length} sem resultado</span>
             </div>
@@ -323,7 +335,7 @@ export function AllianceMesa({
               <ArrowLeft size={16} /> Trocar partida
             </button>
             <div className="mt-2 flex flex-wrap items-baseline gap-3">
-              <h1 className="text-3xl font-black tracking-tight">Q{match.number}</h1>
+              <h1 id="mesa-titulo" tabIndex={-1} className="text-3xl font-black tracking-tight">Q{match.number}</h1>
               {match.at && (
                 <span className="inline-flex items-center gap-1 text-sm text-base-content/60">
                   <Clock size={13} /> {timeFmt.format(match.at)}
@@ -333,7 +345,7 @@ export function AllianceMesa({
             </div>
 
             {versus && (
-              <div role="tablist" className="sticky top-[68px] z-20 mt-4 grid grid-cols-2 gap-2 bg-base-200/80 py-2 backdrop-blur">
+              <div role="tablist" aria-label="Aliança" onKeyDown={arrowNav} className="sticky top-[68px] z-20 mt-4 grid grid-cols-2 gap-2 bg-base-200/80 py-2 backdrop-blur">
                 {(["red", "blue"] as const).map((sd) => (
                   <button
                     key={sd}
@@ -354,7 +366,7 @@ export function AllianceMesa({
               const slots = sd === "red" ? match.red : match.blue;
               const res = preview ? (sd === "red" ? preview.red : preview.blue) : null;
               return (
-                <div key={sd} className="mt-4">
+                <div key={sd} className="mt-4" role={versus ? "tabpanel" : undefined} aria-label={versus ? `Aliança ${SIDE[sd].label.toLowerCase()}` : undefined}>
                   <div className={`rounded-tl-2xl rounded-br-2xl border-2 p-4 ${SIDE[sd].soft}`}>
                     <p className={`kicker ${SIDE[sd].text}`}>/ ALIANÇA {versus ? SIDE[sd].label.toUpperCase() : ""}</p>
                     <ul className="mt-2 space-y-2">
@@ -399,7 +411,7 @@ export function AllianceMesa({
       </main>
 
       {match && !done && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-base-content bg-base-100">
+        <div data-action-bar role="region" aria-label="Envio do resultado" className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-base-content bg-base-100">
           <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-3 px-4 py-3">
             {s.settings.requireTeamConfirmation && (
               <label className="flex basis-full items-center gap-2 text-sm">
@@ -410,13 +422,13 @@ export function AllianceMesa({
             <div className="flex-1">
               <p className="text-xs text-base-content/55">Q{match.number}</p>
               {preview && versus ? (
-                <p className="font-mono text-3xl font-black tabular-nums">
-                  <span className="text-error">{preview.red.score}</span>
-                  <span className="mx-2 text-lg opacity-40">×</span>
-                  <span className="text-info">{preview.blue?.score ?? 0}</span>
+                <p className="font-mono text-3xl font-black tabular-nums" aria-live="polite" aria-atomic="true">
+                  <span className="text-error"><span className="sr-only">Vermelha: </span>{preview.red.score}</span>
+                  <span aria-hidden className="mx-2 text-lg opacity-40">×</span>
+                  <span className="text-info"><span className="sr-only">Azul: </span>{preview.blue?.score ?? 0}</span>
                 </p>
               ) : (
-                <p className="font-mono text-3xl font-black tabular-nums text-primary">{preview?.red.score ?? 0}</p>
+                <p className="font-mono text-3xl font-black tabular-nums text-primary" aria-live="polite">{preview?.red.score ?? 0}</p>
               )}
             </div>
             <button
@@ -447,12 +459,12 @@ function TeamFlagRow({
 }) {
   return (
     <li className="flex flex-wrap items-center gap-2">
-      <span className="min-w-0 flex-1 truncate">
+      <span className="min-w-0 flex-1 basis-40 break-words">
         {team?.number && <span className="mr-1.5 font-mono text-xs opacity-70">{team.number}</span>}
         <b>{team?.name ?? "?"}</b>
         {surrogate && <span className="ml-1.5 text-[10px] uppercase opacity-60">surrogate · não conta</span>}
       </span>
-      <div className="join">
+      <div className="join" role="group" aria-label={`Situação de ${team?.name ?? "equipe"}`}>
         {(
           [
             [undefined, "Jogou"],
@@ -463,8 +475,9 @@ function TeamFlagRow({
           <button
             key={label}
             type="button"
+            aria-pressed={value === v}
             onClick={() => onChange(v)}
-            className={`btn join-item btn-xs ${value === v ? (v === "dq" ? "btn-error" : v === "noshow" ? "btn-warning" : "btn-neutral") : "btn-outline border-base-300 bg-base-100"}`}
+            className={`btn join-item btn-sm ${value === v ? (v === "dq" ? "btn-error" : v === "noshow" ? "btn-warning" : "btn-neutral") : "btn-outline border-base-300 bg-base-100"}`}
           >
             {label}
           </button>

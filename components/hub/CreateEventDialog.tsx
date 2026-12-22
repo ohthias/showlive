@@ -9,7 +9,7 @@ import { cornerBtn } from "@/components/ui/brand";
 import { ToolButton, ToolDialog } from "@/components/stage";
 import { useToast } from "@/components/ui/Toast";
 import { CHALLENGE_PRESETS, CHALLENGE_TYPES, type ChallengeType } from "@/lib/competition/challenge";
-import { SEASONS } from "@/lib/competition/missions";
+import { SEASONS } from "@/lib/competition/seasons";
 import { ALLIANCE_PRESETS } from "@/lib/competition/alliance-presets";
 import type { UserPrefs } from "@/lib/auth/prefs";
 

@@ -329,6 +329,7 @@ function DurationPicker({ eventId, current }: { eventId: string; current: number
           type="button"
           disabled={pending}
           onClick={() => set(sec)}
+          aria-pressed={current === sec}
           className={`btn btn-xs ${current === sec ? "btn-neutral" : "btn-ghost border-base-300"}`}
         >
           {Math.floor(sec / 60)}:{String(sec % 60).padStart(2, "0")}

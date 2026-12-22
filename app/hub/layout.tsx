@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
 import { ArrowUpRight, LayoutTemplate, SlidersHorizontal } from "lucide-react";
+import { AccountProvider } from "@/components/auth/AccountProvider";
 import { ByRoboStage, Logo } from "@/components/ui/brand";
 import { StickerTag, ToolScope } from "@/components/stage";
 import { toolLinkClass } from "@/components/ui/tool";
@@ -37,7 +38,10 @@ export default async function HubLayout({ children }: { children: React.ReactNod
               Dashboard RoboStage <ArrowUpRight size={14} />
             </a>
             <ThemeController />
-            <UserButton />
+            {/* Mantém a sessão renovada em todo o hub, porque o layout não desmonta. */}
+            <AccountProvider>
+              <UserButton />
+            </AccountProvider>
           </div>
         </div>
       </header>

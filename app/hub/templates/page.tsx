@@ -8,6 +8,7 @@ import { loadTemplates } from "@/lib/live/hub-data";
 import { ALLIANCE_PRESETS } from "@/lib/competition/alliance-presets";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Templates" };
 const ICON = { missions: ListChecks, time: Timer, judged: Scale, measure: Ruler } as const;
 const fmt = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" });
 
@@ -15,7 +16,7 @@ export default async function TemplatesPage() {
   const { userId } = await auth();
   const templates = await loadTemplates(userId!);
   return (
-    <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
+    <main id="conteudo" tabIndex={-1} className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Link href="/hub" className="inline-flex items-center gap-1 text-xs text-base-content/55 hover:text-base-content">

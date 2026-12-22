@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Trophy } from "lucide-react";
+import { Pause, Play, Trophy } from "lucide-react";
 import { Blob, FlipNumber, StickerTag, Starburst } from "@/components/stage";
 
 const TEAMS = ["Equipe Alfa", "Robôs do Sertão", "Mecatrônicos", "LEGOlândia", "Byte Bandeirante"];
@@ -11,9 +11,24 @@ const START = [312, 285, 270, 240, 198];
 export function DemoBoard() {
   const [scores, setScores] = useState(START);
   const [flash, setFlash] = useState<number | null>(null);
+  const [paused, setPaused] = useState(false);
   const [last, setLast] = useState<{ team: string; pts: number } | null>(null);
 
+  // Quem pediu menos movimento ao sistema já começa com tudo parado.
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPaused(true);
+  }, []);
+
+  // O botão vale para a página toda: placar, faixa de ligas e fundo.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (paused) root.dataset.motion = "off";
+    else delete root.dataset.motion;
+    return () => void delete root.dataset.motion;
+  }, [paused]);
+
+  useEffect(() => {
+    if (paused) return;
     const id = setInterval(() => {
       const i = Math.floor(Math.random() * TEAMS.length);
       const pts = 180 + Math.round(Math.random() * 22) * 10;
@@ -22,7 +37,7 @@ export function DemoBoard() {
       setLast({ team: TEAMS[i], pts });
     }, 2600);
     return () => clearInterval(id);
-  }, []);
+  }, [paused]);
 
   const order = scores.map((s, i) => ({ s, i })).sort((a, b) => b.s - a.s);
 
@@ -35,14 +50,24 @@ export function DemoBoard() {
         className="stage-night stage-noise relative overflow-hidden rounded-tl-[2rem] rounded-br-[2rem] border border-base-300 shadow-[8px_8px_0_0_var(--color-secondary)]"
         style={{ ["--tv-accent" as string]: "#e04444" }}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
-          <span className="inline-flex items-center gap-2 font-mono text-xs text-white/60">
+        <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3">
+          <span className="inline-flex items-center gap-2 min-w-0 font-mono text-xs text-white/75">
             <span className="live-dot text-[#e04444]" />
             Telão · Regional Nordeste
           </span>
-          <StickerTag tone="accent" size="sm" shadow={false} rotate={2}>
-            Demonstração
-          </StickerTag>
+          <span className="flex shrink-0 items-center gap-2">
+            <StickerTag tone="accent" size="sm" shadow={false} rotate={2}>
+              Demonstração
+            </StickerTag>
+            <button
+              type="button"
+              onClick={() => setPaused((v) => !v)}
+              aria-label={paused ? "Retomar animações da página" : "Pausar animações da página"}
+              className="grid size-8 place-items-center rounded-full bg-white/10 transition hover:bg-white/20 focus-visible:outline-white!"
+            >
+              {paused ? <Play size={14} /> : <Pause size={14} />}
+            </button>
+          </span>
         </div>
 
         <ol className="relative" style={{ height: TEAMS.length * 56 }}>

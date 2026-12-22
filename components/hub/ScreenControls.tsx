@@ -79,15 +79,16 @@ export function ScreenMessageBox({ eventId, current, clockOffset }: { eventId: s
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={MESSAGE_MAX}
+            aria-label="Texto do aviso"
             placeholder={live ? "Novo aviso (substitui o atual)" : "Ex.: Intervalo de 15 minutos"}
-            className="input input-bordered input-sm flex-1"
+            className="input input-bordered input-sm min-w-0 flex-1"
           />
           <button className="btn btn-sm btn-primary btn-square" disabled={pending || !text.trim()} aria-label="Enviar aviso">
             <Send size={14} />
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="join">
+          <div className="join" role="group" aria-label="Tipo de aviso">
             {(Object.keys(TONES) as ScreenMessageTone[]).map((t) => {
               const I = TONE_ICON[t];
               return (
@@ -95,6 +96,7 @@ export function ScreenMessageBox({ eventId, current, clockOffset }: { eventId: s
                   key={t}
                   type="button"
                   title={TONES[t].hint}
+                  aria-pressed={tone === t}
                   onClick={() => setTone(t)}
                   className={`btn join-item btn-xs ${tone === t ? "btn-neutral" : "btn-outline border-base-300"}`}
                 >
@@ -103,7 +105,7 @@ export function ScreenMessageBox({ eventId, current, clockOffset }: { eventId: s
               );
             })}
           </div>
-          <select className="select select-bordered select-xs" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} aria-label="Duração">
+          <select className="select select-bordered select-xs" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} aria-label="Duração do aviso">
             {MESSAGE_DURATIONS.map((m) => (
               <option key={m} value={m}>
                 {m ? `some em ${m} min` : "até eu tirar"}
@@ -198,6 +200,7 @@ export function SceneQuickSwitch({ eventId, scenes }: { eventId: string; scenes:
               <button
                 key={o.id ?? "auto"}
                 type="button"
+                aria-pressed={on}
                 disabled={pending || on}
                 onClick={() => cut(o.id)}
                 className={`btn btn-sm ${on ? "btn-error no-animation disabled:bg-error disabled:text-error-content" : "btn-outline"}`}

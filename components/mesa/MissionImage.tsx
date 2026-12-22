@@ -20,7 +20,7 @@ export function MissionImage({ src, alt }: { src: string; alt: string }) {
           <Expand size={15} />
         </span>
       </button>
-      <dialog ref={ref} className="modal" onClick={(e) => e.target === ref.current && ref.current?.close()}>
+      <dialog ref={ref} className="modal" aria-label={alt} onClick={(e) => e.target === ref.current && ref.current?.close()}>
         <div className="modal-box max-w-4xl rounded-tl-3xl rounded-br-3xl rounded-tr-none rounded-bl-none border-2 border-base-content p-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={src} alt={alt} className="mx-auto max-h-[75vh] w-auto rounded-tl-2xl rounded-br-2xl object-contain" />

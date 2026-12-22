@@ -36,7 +36,7 @@ function Badge({ row, medals, size }: { row: SceneRow; medals: boolean; size: st
   return (
     <span
       className={`tv-r tv-num inline-grid shrink-0 place-items-center font-black ${size}`}
-      style={medal ? { background: medal.bg, color: medal.fg } : row.rank === 1 && row.evaluated ? { background: "var(--tv-accent)", color: "var(--tv-bg)" } : { background: "var(--tv-soft)" }}
+      style={medal ? { background: medal.bg, color: medal.fg } : row.rank === 1 && row.evaluated ? { background: "var(--tv-accent)", color: "var(--tv-on-accent, var(--tv-bg))" } : { background: "var(--tv-soft)" }}
     >
       {row.rank}
     </span>
@@ -149,7 +149,7 @@ export function SpotlightBoard({
         )}
       </div>
       <div className="tv-panel tv-r-xl overflow-hidden">
-        <p className="px-6 py-3 font-mono text-xs font-bold tracking-[0.2em]" style={{ background: "var(--tv-accent)", color: "var(--tv-bg)" }}>
+        <p className="px-6 py-3 font-mono text-xs font-bold tracking-[0.2em]" style={{ background: "var(--tv-accent)", color: "var(--tv-on-accent, var(--tv-bg))" }}>
           TOP {Math.min(topN, rows.length) || topN}
         </p>
         {rows.length === 0 ? (
@@ -222,7 +222,7 @@ export function LowerThird({ rows, topN, medals, label }: { rows: SceneRow[]; to
   if (!list.length) return null;
   return (
     <div className="tv-r-xl flex items-stretch overflow-hidden" style={{ background: "color-mix(in oklab, var(--tv-bg) 88%, transparent)", backdropFilter: "blur(8px)" }}>
-      <span className="flex shrink-0 items-center gap-2 px-5 font-mono text-xs font-black tracking-[0.2em]" style={{ background: "var(--tv-accent)", color: "var(--tv-bg)" }}>
+      <span className="flex shrink-0 items-center gap-2 px-5 font-mono text-xs font-black tracking-[0.2em]" style={{ background: "var(--tv-accent)", color: "var(--tv-on-accent, var(--tv-bg))" }}>
         <Trophy size={16} /> {label}
       </span>
       <ol className="flex min-w-0 flex-1 items-center gap-6 overflow-hidden px-5 py-3">
@@ -263,7 +263,7 @@ export function ScenePodium({ rows, medals, champion }: { rows: SceneRow[]; meda
               <p className="tv-num text-3xl opacity-75">{row.value ?? ""}</p>
               <div
                 className={`tv-r-xl tv-num flex w-full items-start justify-center pt-6 text-8xl font-black ${heights[idx]} ${idx === 0 ? "tv-shimmer" : ""}`}
-                style={medal ? { background: medal.bg, color: medal.fg } : idx === 0 ? { background: "var(--tv-accent)", color: "var(--tv-bg)" } : { background: "var(--tv-soft)" }}
+                style={medal ? { background: medal.bg, color: medal.fg } : idx === 0 ? { background: "var(--tv-accent)", color: "var(--tv-on-accent, var(--tv-bg))" } : { background: "var(--tv-soft)" }}
               >
                 {row.rank}º
               </div>

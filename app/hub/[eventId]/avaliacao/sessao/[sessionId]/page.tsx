@@ -5,6 +5,7 @@ import { getJudge, judgeCanEdit, judgingSettings, loadSessionForJudging } from "
 import { toFormProps } from "@/lib/judging/judging-view";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Ficha de avaliação" };
 
 export default async function HubSessionPage({ params }: { params: Promise<{ eventId: string; sessionId: string }> }) {
   const { eventId, sessionId } = await params;

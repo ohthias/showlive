@@ -74,12 +74,13 @@ export function VolunteerAdminSettings({ eventId, settings }: { eventId: string;
             <p className="mt-0.5 text-xs text-base-content/55">
               Durante esse tempo após o envio, a mesa pode reabrir a súmula ou apagar a nota que ela mesma lançou.
             </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Tempo para o voluntário corrigir a nota">
               {WINDOWS.map((m) => (
                 <button
                   key={m}
                   type="button"
                   disabled={pending}
+                  aria-pressed={settings.refereeEditWindowMin === m}
                   onClick={() => save({ refereeEditWindowMin: m })}
                   className={`btn btn-xs ${settings.refereeEditWindowMin === m ? "btn-neutral" : "btn-ghost border-base-300"}`}
                 >
@@ -106,7 +107,8 @@ export function VolunteerAdminSettings({ eventId, settings }: { eventId: string;
                 maxLength={200}
                 onChange={(e) => setNotice(e.target.value)}
                 placeholder="Sem aviso"
-                className="input input-bordered input-sm flex-1"
+                aria-label="Aviso para as mesas"
+                className="input input-bordered input-sm min-w-0 flex-1"
               />
               <button className="btn btn-sm btn-primary" disabled={pending || notice === (settings.mesaNotice ?? "")}>
                 Publicar

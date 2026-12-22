@@ -8,6 +8,7 @@ import { loadRubrics } from "@/lib/judging/judging";
 import { scoreRubric } from "@/lib/judging/rubric";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Retorno da equipe" };
 
 /** Fichas de uma equipe: conferência da organização e retorno impresso para a equipe. */
 export default async function TeamFeedbackPage({ params }: { params: Promise<{ eventId: string; teamId: string }> }) {

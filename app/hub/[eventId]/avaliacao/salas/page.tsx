@@ -3,6 +3,7 @@ import { loadHubEvent } from "@/lib/live/hub-data";
 import { loadRooms, loadRubrics, loadSessions } from "@/lib/judging/judging";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Salas de avaliação" };
 
 export default async function RoomsPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;

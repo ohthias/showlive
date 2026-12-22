@@ -26,7 +26,7 @@ import { getIdentity, requireEventRole } from "@/lib/auth/access";
 import { cleanText, run, UserError } from "@/lib/auth/action";
 import { assignLiveCode } from "@/lib/codes/unique-code";
 import { nudge } from "@/lib/live/live-hub";
-import { isSeason } from "@/lib/competition/missions";
+import { isSeason } from "@/lib/competition/seasons";
 import { THEME_PRESETS, themeForSeason } from "@/lib/live/themes";
 import { findAlliancePreset } from "@/lib/competition/alliance-presets";
 

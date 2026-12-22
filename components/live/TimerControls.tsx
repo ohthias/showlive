@@ -41,7 +41,7 @@ export function TimerControls({
         {label}
       </span>
       {status === "running" ? (
-        <button type="button" className={`btn btn-neutral ${btn}`} onClick={() => act("pause")} disabled={pending} aria-label="Pausar">
+        <button type="button" className={`btn btn-neutral ${btn}`} onClick={() => act("pause")} disabled={pending} aria-label="Pausar cronômetro">
           <Pause size={16} />
         </button>
       ) : (
@@ -50,12 +50,12 @@ export function TimerControls({
           className={`btn btn-primary ${btn}`}
           onClick={() => act("start")}
           disabled={pending}
-          aria-label={status === "paused" ? "Continuar" : "Iniciar"}
+          aria-label={status === "paused" ? "Continuar cronômetro" : "Iniciar cronômetro"}
         >
           <Play size={16} />
         </button>
       )}
-      <button type="button" className={`btn btn-ghost ${btn}`} onClick={() => act("reset")} disabled={pending || status === "idle"} aria-label="Zerar">
+      <button type="button" className={`btn btn-ghost ${btn}`} onClick={() => act("reset")} disabled={pending || status === "idle"} aria-label="Zerar cronômetro">
         <RotateCcw size={16} />
       </button>
     </div>

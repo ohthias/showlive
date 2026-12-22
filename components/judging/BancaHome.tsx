@@ -76,8 +76,13 @@ export function BancaHome({ roomName, locked, rubrics, sessions }: { roomName: s
         <>
           <label className="input input-bordered flex w-full items-center gap-2">
             <Search size={16} className="text-base-content/50" />
-            <input className="grow" placeholder="Buscar equipe" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input type="search" aria-label="Buscar equipe" className="grow" placeholder="Buscar equipe" value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
+          {!list.length && (
+            <p className="text-sm text-base-content/60" role="status">
+              Nenhuma equipe encontrada.
+            </p>
+          )}
           <ul className="divide-y divide-base-300 rounded-tl-2xl rounded-br-2xl border border-base-300 bg-base-100">
             {list.map((s) => (
               <li key={s.id}>
@@ -86,7 +91,7 @@ export function BancaHome({ roomName, locked, rubrics, sessions }: { roomName: s
                     <LocalTime iso={s.startsAt} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">
+                    <span className="block break-words font-medium">
                       {s.teamNumber && <span className="mr-1.5 hidden font-mono text-xs text-base-content/50 sm:inline">#{s.teamNumber}</span>}
                       {s.teamName}
                     </span>

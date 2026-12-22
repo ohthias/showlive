@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Show, UserButton } from "@clerk/nextjs";
 import { ArrowUpRight, KeyRound, LayoutDashboard } from "lucide-react";
+import { AccountProvider } from "@/components/auth/AccountProvider";
 import { ByRoboStage, Logo } from "@/components/ui/brand";
 import { ButtonLink, Mascot, Sparkle } from "@/components/stage";
 import { ThemeController } from "@/components/ui/ThemeController";
@@ -36,7 +37,9 @@ export function SiteHeader() {
             <ButtonLink href="/hub" size="sm" iconLeft={<LayoutDashboard size={15} />}>
               Meu hub
             </ButtonLink>
-            <UserButton />
+            <AccountProvider>
+              <UserButton />
+            </AccountProvider>
           </Show>
           <Show when="signed-out">
             <ButtonLink href="/hub" size="sm" iconRight={<ArrowUpRight size={15} />}>

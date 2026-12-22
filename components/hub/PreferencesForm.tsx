@@ -5,7 +5,7 @@ import { ClipboardCheck, LayoutDashboard, Radio, RotateCcw, Save } from "lucide-
 import { savePreferences } from "@/app/actions/challenges";
 import { cornerBtn, Panel } from "@/components/ui/brand";
 import { useToast } from "@/components/ui/Toast";
-import { SEASONS } from "@/lib/competition/missions";
+import { SEASONS } from "@/lib/competition/seasons";
 import { DEFAULT_PREFS, type UserPrefs } from "@/lib/auth/prefs";
 import { THEME_PRESETS } from "@/lib/live/themes";
 
