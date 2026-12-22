@@ -13,6 +13,7 @@ import {
 import { AnimatePresence, motion } from "../core/lazy-motion";
 import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, ChevronDown, Info, TriangleAlert, X } from "lucide-react";
 import { cn, type Tone } from "../lib";
+import { arrowNav } from "@/lib/a11y/keyboard";
 import { useDialogBehavior } from "../core/Interactive";
 
 /* ------------------------------------------------------------------ */
@@ -246,7 +247,7 @@ export function Segmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("inline-flex rounded-md border border-base-300 bg-base-200/60 p-0.5", className)}>
+    <div role="radiogroup" onKeyDown={arrowNav} aria-label={label} className={cn("inline-flex rounded-md border border-base-300 bg-base-200/60 p-0.5", className)}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -298,7 +299,7 @@ export function ToolTabs<T extends string>({
   className?: string;
 }) {
   return (
-    <div role="tablist" className={cn("flex gap-4 border-b border-base-300", className)}>
+    <div role="tablist" onKeyDown={arrowNav} className={cn("flex gap-4 border-b border-base-300", className)}>
       {tabs.map((t) => {
         const on = t.value === value;
         return (
@@ -691,7 +692,7 @@ export function ToolDialog({
         </div>
         <IconButton label="Fechar" icon={<X />} size="xs" onClick={onClose} />
       </div>
-      {children != null && <div className="max-h-[65vh] overflow-y-auto px-4 py-2 text-[13px]">{children}</div>}
+      {children != null && <div className="max-h-[65dvh] overflow-y-auto px-4 py-2 text-[13px]">{children}</div>}
       {footer && <div className="mt-2 flex justify-end gap-2 border-t border-base-300 bg-base-200/40 px-4 py-2.5">{footer}</div>}
     </>
   );

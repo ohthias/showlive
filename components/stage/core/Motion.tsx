@@ -308,7 +308,7 @@ export function CountUp({
 
   const n = shown ?? value;
   return (
-    <span ref={ref} className={cn("tabular-nums", className)} aria-label={`${prefix}${fmt(value, decimals)}${suffix}`}>
+    <span ref={ref} className={cn("tabular-nums", className)} role="img" aria-label={`${prefix}${fmt(value, decimals)}${suffix}`}>
       <span aria-hidden>
         {prefix}
         {fmt(n, decimals)}
@@ -330,7 +330,7 @@ export function FlipNumber({ value, minDigits = 1, className }: { value: number;
   }, [value]);
   const digits = String(Math.abs(Math.round(value))).padStart(minDigits, "0").split("");
   return (
-    <span className={cn("inline-flex tabular-nums", className)} aria-live="polite" aria-label={String(value)}>
+    <span className={cn("inline-flex tabular-nums", className)} role="img" aria-label={String(value)}>
       {value < 0 && <span aria-hidden>−</span>}
       {digits.map((d, i) => (
         <span key={digits.length - i} aria-hidden className="relative inline-block h-[1em] w-[0.62em] overflow-hidden leading-none">
