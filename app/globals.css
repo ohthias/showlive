@@ -2,7 +2,6 @@
    Temas lightScheme/darkScheme, utilitários stage-* e fundo rs-* vêm do stage.css. */
 @import "tailwindcss";
 @import "../components/stage/stage.css";
-@import "./a11y.css";
 
 @plugin "daisyui" {
   themes: "lightScheme" --default, "darkScheme";
@@ -10,7 +9,7 @@
 
 /* A Stage UI procura a Roboto em --font-roboto (next/font no RoboStage);
    aqui ela vem do @fontsource. */
-:root { --font-roboto: "Roboto Variable"; }
+:root { --font-roboto: "Roboto Variable", "Roboto Fallback"; }
 
 @layer components {
   /* Dentro de camada, para os utilitários rounded-* da Stage UI vencerem. */
@@ -37,13 +36,13 @@ body {
    ===================================================================== */
 
 @theme {
-  --font-sans: "Roboto Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Roboto Variable", "Roboto Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Roboto Mono Variable", ui-monospace, SFMono-Regular, monospace;
 }
 
 /* Aliases antigos sobre os utilitários da Stage UI. */
 .corner { border-radius: 0; border-top-left-radius: var(--c, 1rem); border-bottom-right-radius: var(--c, 1rem); }
-.kicker { @apply stage-kicker text-[11px] font-bold tracking-[0.18em] text-base-content/65; }
+.kicker { @apply stage-kicker text-[11px] font-bold tracking-[0.18em] text-base-content/50; }
 .hard-shadow { box-shadow: 6px 6px 0 0 var(--hs, var(--stage-shadow)); }
 .hard-shadow-sm { box-shadow: 3px 3px 0 0 var(--hs, var(--stage-shadow)); }
 
@@ -100,7 +99,7 @@ body {
 /* Mesa: "botões grandes" (ajuste do aparelho do voluntário) */
 .mesa-large .btn { min-height: 3.5rem; font-size: 1.05rem; }
 .mesa-large .btn-sm, .mesa-large .btn-xs { min-height: 2.75rem; }
-.mesa-large article p, .mesa-large article :is(h2, h3) { font-size: 1.05rem; }
+.mesa-large article p, .mesa-large article h3 { font-size: 1.05rem; }
 
 /* =====================================================================
    Telão — estilo configurável (lib/themes.ts → resolveTvStyle)
