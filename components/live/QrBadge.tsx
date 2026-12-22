@@ -1,16 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
 
 /** Canto do telão: QR com o link do evento para o público acompanhar no celular. */
 export function QrBadge({ code, fg, bg }: { code: string; fg: string; bg: string }) {
   const [svg, setSvg] = useState("");
   const url = typeof window !== "undefined" ? `${window.location.origin}/e/${code}` : `/e/${code}`;
   useEffect(() => {
-    QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: fg, light: bg } })
-      .then(setSvg)
-      .catch(() => setSvg(""));
+    let active = true;
+    // A biblioteca só é baixada quando há um QR na tela.
+    import("qrcode")
+      .then(({ default: QRCode }) =>
+        QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: fg, light: bg } }),
+      )
+      .then((next) => active && setSvg(next))
+      .catch(() => active && setSvg(""));
+    return () => {
+      active = false;
+    };
   }, [url, fg, bg]);
   if (!svg) return null;
   return (

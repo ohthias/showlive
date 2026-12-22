@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Show, UserButton } from "@clerk/nextjs";
 import { ArrowUpRight, KeyRound, LayoutDashboard } from "lucide-react";
+import { AccountProvider } from "@/components/auth/AccountProvider";
 import { ByRoboStage, Logo } from "@/components/ui/brand";
 import { ButtonLink, Mascot, Sparkle } from "@/components/stage";
 import { ThemeController } from "@/components/ui/ThemeController";
@@ -36,7 +37,9 @@ export function SiteHeader() {
             <ButtonLink href="/hub" size="sm" iconLeft={<LayoutDashboard size={15} />}>
               Meu hub
             </ButtonLink>
-            <UserButton />
+            <AccountProvider>
+              <UserButton />
+            </AccountProvider>
           </Show>
           <Show when="signed-out">
             <ButtonLink href="/hub" size="sm" iconRight={<ArrowUpRight size={15} />}>
@@ -52,7 +55,6 @@ export function SiteHeader() {
 export function SiteFooter() {
   const rs = process.env.NEXT_PUBLIC_ROBOSTAGE_URL ?? "https://www.robostage.com.br";
   const links = [
-    { label: "Tenho um código", href: "/entrar" },
     { label: "RoboStage", href: rs },
     { label: "Pontuador FLL", href: `${rs}/fll/score` },
     { label: "Timers", href: `${rs}/fll/timers` },
@@ -69,7 +71,7 @@ export function SiteFooter() {
           <p className="mt-3 max-w-sm text-sm text-base-content/60">Parte da plataforma RoboStage. Uma conta, todas as ferramentas.</p>
         </div>
         <nav aria-label="Rodapé">
-          <h2 className="footer-title">Links</h2>
+          <h4 className="footer-title">Links</h4>
           <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm sm:flex-col">
             {links.map((l) => (
               <li key={l.label}>

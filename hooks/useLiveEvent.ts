@@ -60,6 +60,11 @@ export function useLiveEvent(
       }, 3000);
     };
 
+    const stopPolling = () => {
+      if (poll) clearInterval(poll);
+      poll = null;
+    };
+
     const connect = () => {
       if (disposed) return;
       setStatus((s) => (s === "live" ? s : "connecting"));
@@ -67,6 +72,8 @@ export function useLiveEvent(
 
       es.onopen = () => {
         failuresRef.current = 0;
+        // O streaming voltou: sem isto o aparelho seguiria consultando a cada 3s.
+        stopPolling();
         setStatus("live");
       };
       es.addEventListener("snapshot", (e) => {
@@ -77,6 +84,7 @@ export function useLiveEvent(
       es.addEventListener("gone", () => {
         disposed = true;
         es?.close();
+        stopPolling();
         setStatus("offline");
       });
       es.onerror = () => {
@@ -108,7 +116,7 @@ export function useLiveEvent(
       disposed = true;
       es?.close();
       if (retry) clearTimeout(retry);
-      if (poll) clearInterval(poll);
+      stopPolling();
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [code, audience, apply, fetchOnce, enabled]);

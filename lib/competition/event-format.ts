@@ -1,7 +1,7 @@
 import type { EventRow } from "@/db/schema";
 import { CHALLENGE_TYPES } from "./challenge";
 import { FLL_FORMAT, type ScoreFormat } from "./format";
-import { seasonLabel } from "./missions";
+import { seasonLabel } from "./seasons";
 import { FE_SEASON_LABEL } from "./future-edition";
 
 type EventLike = Pick<EventRow, "format" | "season" | "challenge">;

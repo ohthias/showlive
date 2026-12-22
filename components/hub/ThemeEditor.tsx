@@ -8,6 +8,7 @@ import { cornerBtn, Panel } from "@/components/ui/brand";
 import { useToast } from "@/components/ui/Toast";
 import type { EventTheme } from "@/db/schema";
 import type { LiveSettings } from "@/lib/live/live-types";
+import { backgroundSrc } from "@/lib/live/background-src";
 import {
   BG_STYLES,
   CORNERS,
@@ -82,7 +83,7 @@ export function ThemeEditor({
           action={
             <div className="flex items-center gap-1.5">
               {dirty && (
-                <button type="button" onClick={() => setDraft(theme)} className="btn btn-ghost btn-sm" title="Descartar mudanças" aria-label="Descartar mudanças">
+                <button type="button" onClick={() => setDraft(theme)} className="btn btn-ghost btn-sm" title="Descartar mudanças">
                   <RotateCcw size={14} />
                 </button>
               )}
@@ -102,7 +103,6 @@ export function ThemeEditor({
                   <button
                     key={p.id}
                     type="button"
-                    aria-pressed={active}
                     onClick={() => setDraft({ ...p.theme, logoUrl: draft.logoUrl, motion: st.motion, medals: st.medals, rankMoves: st.rankMoves })}
                     className={`relative h-24 overflow-hidden rounded-tl-xl rounded-br-xl border-2 text-left transition ${
                       active ? "border-base-content shadow-[3px_3px_0_0_var(--color-base-content)]" : "border-transparent hover:-translate-y-0.5"
@@ -110,7 +110,7 @@ export function ThemeEditor({
                     style={{ background: bg, color: text, ["--tv-text" as string]: text }}
                   >
                     {p.theme.background && !isVideo(p.theme.background) && (
-                      <span className="absolute inset-0 bg-cover bg-center opacity-45" style={{ backgroundImage: `url(${p.theme.background})` }} />
+                      <span className="absolute inset-0 bg-cover bg-center opacity-45" style={{ backgroundImage: `url(${backgroundSrc(p.theme.background)})` }} />
                     )}
                     {!p.theme.background && (
                       <span
@@ -171,7 +171,7 @@ export function ThemeEditor({
             {st.pattern !== "none" && (
               <div className="mt-3 flex items-center gap-3">
                 <span className="text-xs font-medium">Intensidade</span>
-                <input type="range" aria-label="Intensidade da textura" min={2} max={30} value={st.patternOpacity} onChange={(e) => set("patternOpacity", Number(e.target.value))} className="range range-xs range-primary flex-1" />
+                <input type="range" min={2} max={30} value={st.patternOpacity} onChange={(e) => set("patternOpacity", Number(e.target.value))} className="range range-xs range-primary flex-1" />
                 <span className="w-8 text-right font-mono text-xs">{st.patternOpacity}%</span>
               </div>
             )}
@@ -306,7 +306,7 @@ export function ThemeEditor({
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-tl-xl rounded-br-xl bg-base-200/70 px-4 py-3">
           <span className="text-sm font-medium">Equipes por página</span>
-          <input type="range" aria-label="Equipes por página" min={5} max={20} value={rows} onChange={(e) => setRows(Number(e.target.value))} className="range range-sm range-primary w-48" />
+          <input type="range" min={5} max={20} value={rows} onChange={(e) => setRows(Number(e.target.value))} className="range range-sm range-primary w-48" />
           <span className="w-6 font-mono font-bold">{rows}</span>
           <button
             type="button"
@@ -360,12 +360,11 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
   return (
     <div>
       <p className="mb-1.5 text-sm font-medium">{label}</p>
-      <div role="group" aria-label={label} className="flex rounded-tl-lg rounded-br-lg border border-base-300 p-0.5">
+      <div className="flex rounded-tl-lg rounded-br-lg border border-base-300 p-0.5">
         {options.map((o) => (
           <button
             key={o.id}
             type="button"
-            aria-pressed={value === o.id}
             onClick={() => onChange(o.id)}
             className={`flex-1 rounded-tl-md rounded-br-md px-2 py-1.5 text-xs font-semibold transition ${value === o.id ? "bg-base-content text-base-100" : "hover:bg-base-200"}`}
           >
