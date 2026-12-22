@@ -6,6 +6,7 @@ import { loadHubEvent } from "@/lib/live/hub-data";
 import { sanitizeScenes } from "@/lib/live/scenes";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Cenas" };
 
 export default async function ScenesPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;

@@ -5,6 +5,7 @@ import { loadHubEvent } from "@/lib/live/hub-data";
 import { buildSnapshot } from "@/lib/live/snapshot";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Partidas" };
 
 export default async function MatchesPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;

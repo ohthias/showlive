@@ -4,7 +4,7 @@ import { AnimatedBackground, cornerBtn, Logo } from "@/components/ui/brand";
 
 export default function NotFound() {
   return (
-    <main className="relative isolate grid min-h-dvh place-items-center px-6 text-center">
+    <main id="conteudo" tabIndex={-1} className="relative isolate grid min-h-dvh place-items-center px-6 text-center">
       <AnimatedBackground />
       <div>
         <Logo size="text-2xl" />

@@ -1,0 +1,28 @@
+/* Telão — leitura a distância, telas muito grandes e menos movimento. */
+
+/* Escala com a tela: 1920×1080 = 16px, 4K = 32px. A altura entra na conta
+   para painéis de LED muito largos. `100%` respeita a fonte do navegador. */
+html:has(.tv-root) { font-size: max(100%, min(0.8333vw, 1.4815vh)); }
+.tv-root :is(.text-\[10px\], .text-\[11px\]) { font-size: 0.75rem; }
+@media (min-width: 2400px) and (min-height: 1300px) {
+  .tv-root svg.lucide { zoom: 1.6; }
+}
+
+/* Texto de apoio: opacidades abaixo de 75% não seguram 4,5:1 em todos os temas. */
+.tv-root :is(p, span, th, td, div, footer, li, svg):is(.opacity-30, .opacity-45, .opacity-50, .opacity-55, .opacity-60, .opacity-70):not(.absolute) {
+  opacity: 0.8;
+}
+
+/* Botão "Pausar movimento" (2.2.2). */
+.tv-root[data-still] :is(.ticker-track, .tv-blob, .tv-pattern, .tv-dot-fill, .animate-pulse, .live-dot),
+.tv-root[data-still] .tv-shimmer::after,
+.tv-root[data-still] .live-dot::before {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { animation: none !important; }
+  .tv-root .ticker-track > [aria-hidden] { display: none; }
+  .tv-root .ticker-window { overflow-x: auto; }
+  .tv-move, .tv-dot-fill { animation: none !important; }
+}

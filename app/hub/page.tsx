@@ -20,7 +20,7 @@ export default async function HubHome() {
   const live = events.filter((e) => e.status === "live").length;
 
   return (
-    <main>
+    <main id="conteudo" tabIndex={-1}>
       <section className="relative isolate overflow-hidden border-b border-base-300 bg-base-100 px-4 py-12 sm:px-6">
         <AnimatedBackground />
         <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-6">

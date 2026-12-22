@@ -5,6 +5,7 @@ import { AccessManager } from "@/components/hub/AccessManager";
 import { loadAccess, loadHubEvent } from "@/lib/live/hub-data";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Acessos" };
 
 export default async function AccessPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;

@@ -30,7 +30,7 @@ export default async function EventLayout({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6">
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+      <section aria-label="Evento" className="flex flex-wrap items-end gap-x-4 gap-y-3">
         {/* basis 28rem: quando as ações não cabem ao lado, o título fica numa linha própria em vez de espremido. */}
         <div className="min-w-0 flex-[1_1_28rem]">
           <Link href="/hub" className="inline-flex items-center gap-1 text-xs text-base-content/55 hover:text-base-content">
@@ -67,14 +67,14 @@ export default async function EventLayout({
             </>
           )}
         </div>
-      </div>
+      </section>
 
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 sm:mt-6 lg:grid-cols-[210px_minmax(0,1fr)] lg:gap-6">
         {/* No celular/tablet a navegação vira uma faixa de abas fixa logo abaixo do cabeçalho (h-14). */}
         <aside className="sticky top-14 z-30 -mx-4 min-w-0 border-b border-base-300 bg-base-100/95 px-4 py-2 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-20 lg:z-auto lg:mx-0 lg:self-start lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <EventNav eventId={event.id} isAdmin={isAdmin} format={event.format} canEditScores={canEditScores} />
         </aside>
-        <div className="min-w-0">{children}</div>
+        <main id="conteudo" tabIndex={-1} className="min-w-0">{children}</main>
       </div>
     </div>
   );

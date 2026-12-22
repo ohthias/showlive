@@ -7,6 +7,7 @@ import { loadRubrics } from "@/lib/judging/judging";
 import { RUBRIC_PRESET_GROUPS, suggestedPresetGroup } from "@/lib/judging/rubric-presets";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Rubricas" };
 
 export default async function RubricsPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;

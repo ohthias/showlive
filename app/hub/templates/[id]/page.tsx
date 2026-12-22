@@ -8,6 +8,7 @@ import { challengeTemplates } from "@/db/schema";
 import { ChallengeBuilder } from "@/components/challenge/ChallengeBuilder";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Editar template" };
 
 export default async function TemplatePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,7 +22,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
     .limit(1);
   if (!tpl) notFound();
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+    <main id="conteudo" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
       <Link href="/hub/templates" className="inline-flex items-center gap-1 text-xs text-base-content/55 hover:text-base-content">
         <ArrowLeft size={13} /> Templates
       </Link>

@@ -6,6 +6,7 @@ import { loadHubEvent } from "@/lib/live/hub-data";
 import { toLiveSettings } from "@/lib/live/snapshot";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Configurações" };
 
 export default async function SettingsPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;

@@ -40,6 +40,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
       <body className="min-h-dvh bg-base-100 font-sans text-base-content antialiased">
+        <a href="#conteudo" className="skip-link">
+          Pular para o conteúdo
+        </a>
         <ClerkProvider localization={ptBR} allowedRedirectOrigins={["https://showlive.robostage.com.br"]}>
           <ToastProvider position="bottom-right">
             <ConfirmProvider>{children}</ConfirmProvider>

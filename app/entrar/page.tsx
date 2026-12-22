@@ -20,7 +20,7 @@ export default async function EnterPage({ searchParams }: { searchParams: Promis
         <ThemeController />
       </header>
 
-      <main className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-12 px-6 pb-16 lg:grid-cols-[1fr_1.05fr]">
+      <main id="conteudo" tabIndex={-1} className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-12 px-6 pb-16 lg:grid-cols-[1fr_1.05fr]">
         <div>
           <DisplayHeading as="h1" tag="Entrada" highlight="código." size="lg">
             Digite o

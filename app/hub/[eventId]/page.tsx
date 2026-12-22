@@ -4,6 +4,7 @@ import { loadHubEvent, refereeCodes } from "@/lib/live/hub-data";
 import { buildSnapshot } from "@/lib/live/snapshot";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Visão geral" };
 
 export default async function EventOverview({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;

@@ -7,6 +7,7 @@ import { loadHubEvent } from "@/lib/live/hub-data";
 import { defaultLeague } from "@/lib/obr/obr";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Arenas" };
 
 export default async function ArenasPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
