@@ -1,0 +1,72 @@
+/* Telão: transições entre cenas, entre páginas e separação telão × celular. */
+
+/* O servidor não sabe o tamanho da tela: manda os dois e o CSS mostra um.
+   Mantenha igual a PHONE_QUERY em components/live/Telao.tsx. */
+.tv-only-phone { display: none; }
+@media (max-width: 767.98px), (pointer: coarse) and (max-height: 480px) and (orientation: landscape) {
+  .tv-only-phone { display: block; }
+  .tv-only-screen { display: none; }
+}
+
+/* ------------------------------------------------- páginas da classificação */
+.tv-page { animation: .75s cubic-bezier(.2,.8,.2,1) backwards; }
+.tv-page[data-t="slide"] { animation-name: tv-slide-in; }
+.tv-page[data-t="fade"] { animation-name: tv-fade; }
+.tv-page[data-t="zoom"] { animation-name: tv-zoom-in; }
+
+/* --------------------------------------------------------- troca de cena */
+/* A entrada é da cena inteira: os painéis de dentro não animam de novo. */
+.tv-scene[data-enter] .tv-slide { animation: none; }
+.tv-scene[data-enter] { animation: var(--tms, 700ms) cubic-bezier(.2,.8,.2,1) backwards; }
+.tv-scene[data-enter="fade"] { animation-name: tv-fade; animation-timing-function: ease-out; }
+.tv-scene[data-enter="slide"] { animation-name: tv-scene-slide; }
+.tv-scene[data-enter="zoom"] { animation-name: tv-zoom-in; }
+.tv-scene[data-enter="flip"] { animation-name: tv-flip-in; }
+.tv-bg-enter { animation: tv-fade .7s ease-out backwards; }
+@keyframes tv-zoom-in { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: none; } }
+@keyframes tv-scene-slide { from { opacity: 0; transform: translateX(100%); } to { opacity: 1; transform: none; } }
+@keyframes tv-flip-in { from { opacity: 0; transform: perspective(1800px) rotateX(-85deg); } to { opacity: 1; transform: none; } }
+
+/* Transições que cobrem a tela. A cena troca na metade (50%), escondida. */
+.tv-cover { position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; }
+.tv-cover > span { position: absolute; animation: var(--tms, 1000ms) cubic-bezier(.7,0,.3,1) both; }
+.tv-cover[data-k="wipe"] > span { inset: -5% -30%; animation-name: tv-wipe; }
+@keyframes tv-wipe {
+  0% { transform: translateX(-130%) skewX(-12deg); }
+  42%, 58% { transform: skewX(-12deg); }
+  100% { transform: translateX(130%) skewX(-12deg); }
+}
+.tv-cover[data-k="blinds"] > span { top: 0; bottom: 0; width: 12.6%; left: calc(var(--i) * 12.5%); animation-name: tv-blind; }
+@keyframes tv-blind {
+  0% { transform: scaleX(0); transform-origin: left; }
+  44% { transform: scaleX(1); transform-origin: left; }
+  56% { transform: scaleX(1); transform-origin: right; }
+  100% { transform: scaleX(0); transform-origin: right; }
+}
+.tv-cover[data-k="stinger"] > span { inset: -5% -45%; animation-name: tv-stinger; }
+.tv-cover[data-k="stinger"] > span:nth-child(1) { --lead: -150%; --tail: 190%; }
+.tv-cover[data-k="stinger"] > span:nth-child(2) { --lead: -170%; --tail: 170%; }
+.tv-cover[data-k="stinger"] > span:nth-child(3) { --lead: -190%; --tail: 150%; }
+@keyframes tv-stinger {
+  0% { transform: translateX(var(--lead)) skewX(-18deg); }
+  38%, 62% { transform: skewX(-18deg); }
+  100% { transform: translateX(var(--tail)) skewX(-18deg); }
+}
+.tv-cover-mark { position: absolute; inset: 0; display: grid; place-items: center; animation: tv-mark var(--tms, 1000ms) ease-in-out both; }
+@keyframes tv-mark { 0%, 28% { opacity: 0; transform: scale(.7); } 42%, 58% { opacity: 1; transform: none; } 72%, 100% { opacity: 0; transform: scale(1.15); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-page, .tv-scene, .tv-bg-enter { animation: none !important; }
+  .tv-cover { display: none; }
+}
+
+/* ------------------------------------------------------------ cena livre */
+/* Os tamanhos seguem o bloco (container) ou a altura da tela, nunca px. */
+.tv-block { position: absolute; container-type: size; }
+.tv-block-text { white-space: pre-line; overflow-wrap: break-word; line-height: 1.08; }
+.tv-block-text[data-s="s"] { font-size: 2.6vh; }
+.tv-block-text[data-s="m"] { font-size: 4.4vh; }
+.tv-block-text[data-s="l"] { font-size: 8vh; }
+.tv-block-text[data-s="xl"] { font-size: 14vh; }
+.tv-block-num { font-size: min(27cqw, 68cqh); line-height: 1; }
+.tv-block-row { font-size: min(5.2cqw, calc(46cqh / var(--rows))); }

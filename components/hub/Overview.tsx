@@ -256,7 +256,7 @@ export function Overview({ initial, codes, isAdmin, canEditScores, site }: Props
             {!s.settings.showTimer && isAdmin && (
               <p className="mt-3 text-xs text-base-content/55">
                 O cronômetro está oculto no telão.{" "}
-                <Link className="link" href={`/hub/${s.event.id}/telao`}>
+                <Link className="link" href={`/hub/${s.event.id}/creator?aba=exibicao`}>
                   Mostrar
                 </Link>
               </p>

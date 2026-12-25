@@ -7,11 +7,12 @@ import { sanitizeScenes } from "@/lib/live/scenes";
 import { buildSnapshot } from "@/lib/live/snapshot";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Prévia do telão" };
 
 /**
  * Prévia do telão para a organização — funciona mesmo fora do ar (sem código).
  * `?scene=<id>` mostra uma cena específica; `?scene=auto`, o modo automático.
- * A aba Cenas também manda a cena em edição por postMessage.
+ * O Creator manda o rascunho inteiro por postMessage. Em tela estreita, a mesma página mostra o celular.
  */
 export default async function PreviewPage({
   params,

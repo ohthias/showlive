@@ -3,15 +3,13 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db/client";
-import { activity, eventSettings, events, rounds, scores, teams, type EventTheme } from "@/db/schema";
+import { activity, eventSettings, events, rounds, scores, teams } from "@/db/schema";
 import { getScorer, requireEventRole } from "@/lib/auth/access";
 import { run, UserError } from "@/lib/auth/action";
 import { nudge } from "@/lib/live/live-hub";
 import type { LiveSettings } from "@/lib/live/live-types";
 import { getEventById } from "@/lib/live/snapshot";
-import { sanitizeTheme } from "@/lib/live/themes";
 import { timerRemaining } from "@/lib/live/timer";
-import { moveScene, removeScene, sanitizeScene, sanitizeScenes, upsertScene, type ScenesState } from "@/lib/live/scenes";
 import { cleanMessage, MESSAGE_DURATIONS, sanitizeCamera, type CameraSettings, type ScreenMessageTone } from "@/lib/live/screen";
 
 const BOOL_KEYS = [
@@ -90,17 +88,6 @@ export async function updateSettings(eventId: string, patch: Partial<LiveSetting
       });
     }
 
-    nudge(eventId);
-    revalidatePath(`/hub/${eventId}`, "layout");
-    return null;
-  });
-}
-
-export async function updateTheme(eventId: string, theme: Partial<EventTheme>) {
-  return run(async () => {
-    const { event } = await requireEventRole(eventId, "admin");
-    const db = await getDb();
-    await db.update(events).set({ theme: sanitizeTheme(theme, event.theme) }).where(eq(events.id, eventId));
     nudge(eventId);
     revalidatePath(`/hub/${eventId}`, "layout");
     return null;
@@ -216,69 +203,5 @@ export async function controlTimer(
     await db.update(events).set(set).where(and(eq(events.id, eventId)));
     nudge(eventId);
     return null;
-  });
-}
-
-/* ---------------------------------------------------------------- cenas */
-
-async function loadScenes(eventId: string) {
-  const db = await getDb();
-  const [row] = await db.select({ scenes: eventSettings.scenes }).from(eventSettings).where(eq(eventSettings.eventId, eventId)).limit(1);
-  return sanitizeScenes(row?.scenes);
-}
-
-async function storeScenes(eventId: string, scenes: ScenesState) {
-  const db = await getDb();
-  await db
-    .insert(eventSettings)
-    .values({ eventId, scenes })
-    .onConflictDoUpdate({ target: eventSettings.eventId, set: { scenes, updatedAt: new Date() } });
-  nudge(eventId);
-  revalidatePath(`/hub/${eventId}`, "layout");
-}
-
-/** Cria ou edita uma cena (até 4 por evento). Se ela estiver no ar, o telão muda na hora. */
-export async function saveScene(eventId: string, raw: unknown) {
-  return run(async () => {
-    await requireEventRole(eventId, "admin");
-    const scene = sanitizeScene(raw);
-    let next: ScenesState;
-    try {
-      next = upsertScene(await loadScenes(eventId), scene);
-    } catch (err) {
-      throw new UserError((err as Error).message);
-    }
-    await storeScenes(eventId, next);
-    return next;
-  });
-}
-
-export async function deleteScene(eventId: string, sceneId: string) {
-  return run(async () => {
-    await requireEventRole(eventId, "admin");
-    const next = removeScene(await loadScenes(eventId), sceneId);
-    await storeScenes(eventId, next);
-    return next;
-  });
-}
-
-export async function reorderScene(eventId: string, sceneId: string, dir: -1 | 1) {
-  return run(async () => {
-    await requireEventRole(eventId, "admin");
-    const next = moveScene(await loadScenes(eventId), sceneId, dir === -1 ? -1 : 1);
-    await storeScenes(eventId, next);
-    return next;
-  });
-}
-
-/** Coloca uma cena no ar (null = volta ao modo automático). */
-export async function setLiveScene(eventId: string, sceneId: string | null) {
-  return run(async () => {
-    await requireEventRole(eventId, "admin");
-    const current = await loadScenes(eventId);
-    if (sceneId && !current.items.some((s) => s.id === sceneId)) throw new UserError("Cena não encontrada.");
-    const next = { ...current, activeId: sceneId };
-    await storeScenes(eventId, next);
-    return next;
   });
 }
