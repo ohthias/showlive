@@ -5,6 +5,7 @@ import type { ObrLeague, RoundMeta } from "@/lib/obr/obr-types";
 import type { AllianceSlot, MatchResult } from "@/lib/competition/alliance-types";
 import type { CameraSettings, ScreenMessage } from "@/lib/live/screen";
 import type { ScenesState } from "@/lib/live/scenes";
+import type { MobileConfig } from "@/lib/live/mobile";
 import type { EvaluationComments, EvaluationFeedback, EvaluationScores, RubricDefinition } from "@/lib/judging/rubric-types";
 import {
   bigint,
@@ -76,6 +77,8 @@ export type EventTheme = {
   motion?: "off" | "subtle" | "full";
   medals?: boolean;
   rankMoves?: boolean;
+  /** O que o visitante vê no celular (lib/live/mobile.ts). Ausente = padrão. */
+  mobile?: MobileConfig;
 };
 
 export const events = pgTable(
@@ -167,7 +170,7 @@ export const eventSettings = pgTable("event_settings", {
   screenMessage: jsonb("screen_message").$type<ScreenMessage>(),
   /** Câmera no telão (aparelho do telão ou link de transmissão). */
   camera: jsonb("camera").$type<CameraSettings>(),
-  /** Cenas do telão (até 4) e qual está no ar. null = só o modo automático. */
+  /** Cenas do telão, qual está no ar, transições e rodízio. null = só o modo automático. */
   scenes: jsonb("scenes").$type<ScenesState>(),
 
   // Avaliação por rubricas (nunca aparece no telão)
