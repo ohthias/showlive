@@ -15,15 +15,15 @@ import {
 const settings = { showTimer: false, showTicker: true, showQrCode: false };
 
 describe("cenas do telão", () => {
-  it("limite de 4 cenas por evento", () => {
+  it("limite de cenas por evento", () => {
     let st = EMPTY_SCENES;
     for (let i = 0; i < MAX_SCENES; i++) st = upsertScene(st, defaultScene("ranking", `cena${i}`));
-    expect(st.items).toHaveLength(4);
-    expect(() => upsertScene(st, defaultScene("title", "cena9"))).toThrow(/4 cenas/);
+    expect(st.items).toHaveLength(MAX_SCENES);
+    expect(() => upsertScene(st, defaultScene("title", "cena99"))).toThrow(/12 cenas/);
     // editar uma existente continua valendo no limite
     const edited = upsertScene(st, { ...st.items[1], name: "Outra" });
     expect(edited.items[1].name).toBe("Outra");
-    expect(edited.items).toHaveLength(4);
+    expect(edited.items).toHaveLength(MAX_SCENES);
   });
 
   it("sanitiza o que vem do banco: corta excesso, ids repetidos e cena no ar inexistente", () => {
@@ -34,12 +34,13 @@ describe("cenas do telão", () => {
         { id: "bbbb2", layout: "xpto", name: "  Minha   cena  " },
         { id: "cccc3" },
         { id: "dddd4" },
-        { id: "eeee5" },
+        ...Array.from({ length: 20 }, (_, i) => ({ id: `extra${i}` })),
       ],
       activeId: "zzzz9",
     };
     const st = sanitizeScenes(raw);
-    expect(st.items.map((s) => s.id)).toEqual(["aaaa1", "bbbb2", "cccc3", "dddd4"]);
+    expect(st.items).toHaveLength(MAX_SCENES);
+    expect(st.items.slice(0, 4).map((s) => s.id)).toEqual(["aaaa1", "bbbb2", "cccc3", "dddd4"]);
     expect(st.items[1].layout).toBe("ranking");
     expect(st.items[1].name).toBe("Minha cena");
     expect(st.activeId).toBeNull();

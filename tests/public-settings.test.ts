@@ -1,18 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { LiveSettings } from "../lib/live/live-types";
 import { publicSettings } from "../lib/live/public-settings";
-import { defaultScene } from "../lib/live/scenes";
+import { defaultScene, EMPTY_SCENES } from "../lib/live/scenes";
 import { DEFAULT_CAMERA } from "../lib/live/screen";
 import { safeBackground, THEME_PRESETS } from "../lib/live/themes";
 
 const settings = (over: Partial<LiveSettings>) =>
-  ({ mesaNotice: "só mesas", camera: DEFAULT_CAMERA, scenes: { items: [], activeId: null }, ...over }) as LiveSettings;
+  ({ mesaNotice: "só mesas", camera: DEFAULT_CAMERA, scenes: EMPTY_SCENES, ...over }) as LiveSettings;
 
 describe("dados do telão público", () => {
   it("não leva cenas fora do ar", () => {
     const items = [defaultScene("ranking", "aaaa"), { ...defaultScene("title", "bbbb"), title: "Campeã: Equipe X" }];
-    expect(publicSettings(settings({ scenes: { items, activeId: "aaaa" } })).scenes).toEqual({ items: [items[0]], activeId: "aaaa" });
-    expect(publicSettings(settings({ scenes: { items, activeId: null } })).scenes.items).toEqual([]);
+    expect(publicSettings(settings({ scenes: { ...EMPTY_SCENES, items, activeId: "aaaa" } })).scenes).toEqual({ ...EMPTY_SCENES, items: [items[0]], activeId: "aaaa" });
+    expect(publicSettings(settings({ scenes: { ...EMPTY_SCENES, items, activeId: null } })).scenes.items).toEqual([]);
+    // No rodízio vão só as cenas marcadas.
+    items[1].inRotation = false;
+    expect(publicSettings(settings({ scenes: { ...EMPTY_SCENES, items, rotation: { on: true, since: 0 } } })).scenes.items).toEqual([items[0]]);
   });
 
   it("não leva o link da câmera desligada nem o aviso das mesas", () => {
