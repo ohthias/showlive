@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Clapperboard, Megaphone, PartyPopper, Send, Settings2, TriangleAlert, Video, VideoOff, X } from "lucide-react";
-import { clearMessage, postMessage, setLiveScene, updateCamera } from "@/app/actions/settings";
-import { MAX_SCENES, type ScenesState } from "@/lib/live/scenes";
+import { Clapperboard, Megaphone, PartyPopper, Repeat, Send, Settings2, TriangleAlert, Video, VideoOff, X } from "lucide-react";
+import { setLiveScene, setRotation } from "@/app/actions/creator";
+import { clearMessage, postMessage, updateCamera } from "@/app/actions/settings";
+import { MAX_SCENES, rotationScenes, type ScenesState } from "@/lib/live/scenes";
 import { Panel, Tag } from "@/components/ui/brand";
 import { useToast } from "@/components/ui/Toast";
 import { useServerClock } from "@/hooks/useLiveEvent";
@@ -131,7 +132,7 @@ export function CameraQuickToggle({ eventId, camera }: { eventId: string; camera
       kicker="/ TELÃO"
       title="Câmera"
       action={
-        <Link href={`/hub/${eventId}/telao#camera`} className="btn btn-ghost btn-xs">
+        <Link href={`/hub/${eventId}/creator?aba=exibicao#camera`} className="btn btn-ghost btn-xs">
           <Settings2 size={13} /> Ajustar
         </Link>
       }
@@ -183,19 +184,19 @@ export function SceneQuickSwitch({ eventId, scenes }: { eventId: string; scenes:
       kicker="/ TELÃO"
       title="Cena no ar"
       action={
-        <Link href={`/hub/${eventId}/cenas`} className="btn btn-ghost btn-xs">
-          <Clapperboard size={13} /> Cenas
+        <Link href={`/hub/${eventId}/creator?aba=cenas`} className="btn btn-ghost btn-xs">
+          <Clapperboard size={13} /> Creator
         </Link>
       }
     >
       {scenes.items.length === 0 ? (
         <p className="text-sm text-base-content/60">
-          Crie até {MAX_SCENES} cenas (líderes, rodada ao vivo, intervalo, pódio…) e troque o telão com um clique.
+          Crie até {MAX_SCENES} cenas no Creator (líderes, intervalo, pódio, cena livre…) e troque o telão com um clique.
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">
           {options.map((o) => {
-            const on = scenes.activeId === o.id;
+            const on = !scenes.rotation.on && scenes.activeId === o.id;
             return (
               <button
                 key={o.id ?? "auto"}
@@ -210,6 +211,22 @@ export function SceneQuickSwitch({ eventId, scenes }: { eventId: string; scenes:
               </button>
             );
           })}
+          {rotationScenes(scenes).length > 1 && (
+            <button
+              type="button"
+              aria-pressed={scenes.rotation.on}
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  const r = await setRotation(eventId, !scenes.rotation.on);
+                  if (!r.ok) addToast(r.error, "error");
+                })
+              }
+              className={`btn btn-sm ${scenes.rotation.on ? "btn-error" : "btn-outline"}`}
+            >
+              <Repeat size={14} /> {scenes.rotation.on ? "Parar rodízio" : "Rodízio"}
+            </button>
+          )}
         </div>
       )}
     </Panel>
