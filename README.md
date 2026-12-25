@@ -81,7 +81,7 @@ arbitra.
 
 ## Configurações do evento
 
-Em **Configurações → Voluntários e administração** (e **Telão** para exibição):
+Em **Configurações → Voluntários e administração** (e **Creator → Exibição** para o telão):
 
 **Administradores**
 - **Aprovar notas antes do telão** — notas das mesas entram como pendentes, vão
@@ -103,10 +103,35 @@ Em **Configurações → Voluntários e administração** (e **Telão** para exi
 **Ajustes do aparelho** (ícone na mesa, salvos no próprio celular): tema escuro,
 botões grandes, vibrar ao enviar, manter tela ligada.
 
+## Creator
+
+`/hub/:id/creator` (admins) reúne tudo o que o público vê. As abas mexem num
+único **rascunho**, com desfazer/refazer; a prévia mostra o rascunho na página
+real e o público só vê a mudança em **Publicar**. Se outra pessoa publicou a
+mesma parte antes, o servidor recusa em vez de apagar o trabalho dela
+(`app/actions/creator.ts`).
+
+- **Visual:** tema do evento (lista abaixo).
+- **Cenas:** até 12. Sete disposições; na **cena livre** a pessoa arrasta blocos
+  (texto, imagem, classificação, cronômetro, hora, rodada, últimas notas, QR,
+  câmera, faixa de cor). Cada cena pode ter cores, fundo e transição próprios.
+  Textos aceitam `{evento}`, `{rodada}`, `{lider}` e `{codigo}`.
+- **Rodízio:** o telão troca sozinho entre as cenas marcadas. A cena é calculada
+  pelo relógio do servidor (`sceneAt`), então todos os telões trocam juntos.
+- **Transições:** entre cenas (8), entre páginas da classificação e a
+  comemoração de nota nova.
+- **Celular:** o que o visitante vê em tela pequena: seções, ordem, abas,
+  textos, links, patrocinadores e, se quiser, visual próprio
+  (`lib/live/mobile.ts`, `components/live/MobileView.tsx`).
+- **Exibição:** opções do telão e câmera; estas gravam na hora.
+
+Não há migração: cenas, transições e rodízio ficam em `event_settings.scenes`;
+o celular, em `events.theme.mobile`. O que falta recebe um padrão na leitura.
+
 ## Estilo do telão
 
-Em **Telão → Estilo do telão**, com prévia ao vivo do rascunho (a prévia muda
-a cada clique; o telão só muda em **Aplicar**). Tudo fica em `events.theme`
+Em **Creator → Visual**, com prévia ao vivo do rascunho (a prévia muda
+a cada clique; o telão só muda em **Publicar**). Tudo fica em `events.theme`
 (jsonb), então não há migração: temas antigos recebem os padrões de
 `resolveTvStyle` (`lib/live/themes.ts`).
 
