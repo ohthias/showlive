@@ -514,9 +514,12 @@ export const rubricEvaluations = pgTable(
     /** id Clerk, ou "room:<id>" quando veio de um código de sala. */
     submittedBy: text("submitted_by").notNull(),
     submittedByLabel: text("submitted_by_label").notNull(),
+    /** Ficha enviada e fechada: no máximo uma por equipe e rubrica. Reabrir tira a marca. */
+    sealed: boolean("sealed").notNull().default(false),
     ...timestamps,
   },
   (t) => [
+    uniqueIndex("rubric_evaluations_one_answer").on(t.teamId, t.rubricId).where(sql`${t.sealed}`),
     // Uma ficha por rubrica em cada sessão: dois avaliadores na mesma sala
     // editam a mesma ficha em vez de duplicar.
     unique("rubric_evaluations_session_rubric_unique").on(t.sessionId, t.rubricId),
@@ -793,3 +796,14 @@ export const helpCalls = pgTable(
     index("help_calls_event_idx").on(t.eventId, t.createdAt),
   ],
 );
+
+/* ------------------------------------------- rubricas para voluntários */
+
+/** Link que abre uma rubrica para voluntários, sem conta. Ver lib/judging/sheets.ts. */
+export const rubricLinks = pgTable("rubric_links", {
+  rubricId: uuid("rubric_id")
+    .primaryKey()
+    .references(() => rubrics.id, { onDelete: "cascade" }),
+  slug: text("slug").notNull().unique(),
+  shared: boolean("shared").notNull().default(false),
+});

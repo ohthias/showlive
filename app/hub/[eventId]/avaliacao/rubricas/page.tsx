@@ -1,9 +1,10 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { rubricEvaluations } from "@/db/schema";
+import { rubricEvaluations, rubricLinks } from "@/db/schema";
 import { RubricManager } from "@/components/judging/RubricManager";
 import { loadHubEvent } from "@/lib/live/hub-data";
 import { loadRubrics } from "@/lib/judging/judging";
+import { loadAnswers } from "@/lib/judging/sheets";
 import { RUBRIC_PRESET_GROUPS, suggestedPresetGroup } from "@/lib/judging/rubric-presets";
 
 export const dynamic = "force-dynamic";
@@ -22,10 +23,15 @@ export default async function RubricsPage({ params }: { params: Promise<{ eventI
       .groupBy(rubricEvaluations.rubricId),
   ]);
   const n = new Map(counts.map((c) => [c.rubricId, c.n]));
+  const ids = list.map((r) => r.id);
+  const [answers, links] = await Promise.all([loadAnswers(db, event.id, ids), ids.length ? db.select().from(rubricLinks).where(inArray(rubricLinks.rubricId, ids)) : Promise.resolve([])]);
+  const linkOf = new Map(links.map((l) => [l.rubricId, { slug: l.slug, shared: l.shared }]));
   return (
     <RubricManager
       eventId={event.id}
-      rubrics={list.map((r) => ({ id: r.id, name: r.name, description: r.description, weight: r.weight, definition: r.definition, sheets: n.get(r.id) ?? 0 }))}
+      rubrics={list.map((r) => ({ id: r.id, name: r.name, description: r.description, weight: r.weight, definition: r.definition, sheets: n.get(r.id) ?? 0, link: linkOf.get(r.id) ?? null, answers: answers[r.id] ?? [] }))}
+      site={process.env.NEXT_PUBLIC_SHOWLIVE_URL ?? ""}
+      finished={event.status === "finished"}
       presetGroups={RUBRIC_PRESET_GROUPS.map((g) => ({
         id: g.id,
         label: g.label,

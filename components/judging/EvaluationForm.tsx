@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, Lock, MessageSquarePlus, Save, Send, UserX } from "lucide-react";
-import { saveEvaluation, setSessionStatus } from "@/app/actions/judging";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, Lock, MessageSquarePlus, RotateCcw, Save, Send, UserX } from "lucide-react";
+import { reopenEvaluation, saveEvaluation, setSessionStatus } from "@/app/actions/judging";
 import { cornerBtn, Tag } from "@/components/ui/brand";
 import { useConfirm } from "@/components/ui/Confirm";
 import { useToast } from "@/components/ui/Toast";
@@ -27,6 +27,7 @@ export interface FormRubric {
 }
 
 export interface FormEvaluation {
+  id: string;
   rubricId: string;
   scores: EvaluationScores;
   comments: EvaluationComments;
@@ -48,7 +49,22 @@ export interface FormSession {
   roomName: string | null;
 }
 
+/** Ficha aberta por link, sem conta: outro jeito de salvar e nada de sala ou horário. */
+export interface FormLink {
+  /** Campo com o nome do voluntário. */
+  name: React.ReactNode;
+  ready: boolean;
+  save: (input: { scores: unknown; comments: unknown; feedback: unknown; submit: boolean }) => ReturnType<typeof saveEvaluation>;
+  onSent: () => void;
+}
+
+const toDraft = (e: FormEvaluation | undefined): Draft =>
+  e
+    ? { id: e.id, scores: e.scores, comments: e.comments, feedback: e.feedback, status: e.status, dirty: false, by: e.submittedByLabel }
+    : { scores: {}, comments: {}, feedback: {}, status: "new", dirty: false };
+
 type Draft = {
+  id?: string;
   scores: EvaluationScores;
   comments: EvaluationComments;
   feedback: EvaluationFeedback;
@@ -66,9 +82,11 @@ export function EvaluationForm({
   session,
   rubrics,
   evaluations,
-  canEdit,
+  canEdit: allowed,
   backHref,
   judgeLabel,
+  canReopen = false,
+  link,
 }: {
   eventId: string;
   session: FormSession;
@@ -77,6 +95,9 @@ export function EvaluationForm({
   canEdit: boolean;
   backHref: string;
   judgeLabel: string;
+  /** Admins do evento: devolvem uma ficha enviada para rascunho. */
+  canReopen?: boolean;
+  link?: FormLink;
 }) {
   const router = useRouter();
   const { addToast } = useToast();
@@ -86,17 +107,16 @@ export function EvaluationForm({
   const [problems, setProblems] = useState<Set<string>>(new Set());
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() =>
     Object.fromEntries(
-      rubrics.map((r) => {
-        const e = evaluations.find((x) => x.rubricId === r.id);
-        return [
-          r.id,
-          e
-            ? { scores: e.scores, comments: e.comments, feedback: e.feedback, status: e.status, dirty: false, by: e.submittedByLabel }
-            : { scores: {}, comments: {}, feedback: {}, status: "new", dirty: false },
-        ];
-      }),
+      rubrics.map((r) => [r.id, toDraft(evaluations.find((x) => x.rubricId === r.id))]),
     ),
   );
+  // O servidor trouxe novidade (outro avaliador enviou, um admin reabriu): o que
+  // está sendo digitado aqui fica; o resto acompanha.
+  const [seen, setSeen] = useState(evaluations);
+  if (seen !== evaluations) {
+    setSeen(evaluations);
+    setDrafts((all) => Object.fromEntries(rubrics.map((r) => [r.id, all[r.id]?.dirty ? all[r.id] : toDraft(evaluations.find((x) => x.rubricId === r.id))])));
+  }
 
   const anyDirty = Object.values(drafts).some((d) => d.dirty);
   useEffect(() => {
@@ -108,11 +128,39 @@ export function EvaluationForm({
 
   const rubric = rubrics.find((r) => r.id === active);
   const draft = drafts[active];
+  const sent = draft?.status === "submitted";
+  // Uma resposta por equipe: enviada, só volta a abrir com um admin.
+  const canEdit = allowed && !sent;
+
+  // Ficha fechada: confere de tempos em tempos se um admin reabriu.
+  useEffect(() => {
+    if (!sent) return;
+    const id = setInterval(() => router.refresh(), 15_000);
+    return () => clearInterval(id);
+  }, [sent, router]);
+
+  const reopen = async () => {
+    if (!draft?.id) return;
+    const ok = await confirm({ title: "Reabrir esta ficha?", message: "Ela volta para rascunho com o que já foi preenchido e sai do resultado até ser enviada de novo.", confirmLabel: "Reabrir" });
+    if (ok === false) return;
+    start(async () => {
+      const r = await reopenEvaluation(eventId, draft.id!);
+      if (!r.ok) return addToast(r.error, "error");
+      addToast("Ficha reaberta.", "success");
+      router.refresh();
+    });
+  };
 
   const patch = (fn: (d: Draft) => Draft) => setDrafts((all) => ({ ...all, [active]: { ...fn(all[active]), dirty: true } }));
 
-  const save = (submit: boolean) => {
+  const save = async (submit: boolean) => {
     if (!rubric || !draft) return;
+    if (link && !link.ready) {
+      const field = document.getElementById("nome-voluntario");
+      field?.scrollIntoView({ behavior: "smooth", block: "center" });
+      field?.focus({ preventScroll: true });
+      return addToast("Diga seu nome antes de salvar.", "warning");
+    }
     if (submit) {
       const p = submitProblems(rubric.definition, draft.scores, draft.comments, draft.feedback);
       if (p.length) {
@@ -122,21 +170,26 @@ export function EvaluationForm({
         first?.querySelector<HTMLElement>("textarea:not(:disabled), [aria-pressed]")?.focus({ preventScroll: true });
         return addToast(`${p.length} pendência(s): ${p[0].message}`, "warning", 5000);
       }
+      const ok = await confirm({
+        title: `Enviar a ficha de ${session.teamName}?`,
+        message: `${rubric.name}: ${pct(scoreRubric(rubric.definition, draft.scores).percent)}. Cada equipe tem uma resposta só. Depois de enviar, apenas um admin do evento pode reabrir.`,
+        confirmLabel: "Enviar ficha",
+      });
+      if (ok === false) return;
     }
     setProblems(new Set());
     start(async () => {
-      const r = await saveEvaluation({
-        eventId,
-        sessionId: session.id,
-        rubricId: rubric.id,
-        scores: draft.scores,
-        comments: draft.comments,
-        feedback: draft.feedback,
-        submit,
-      });
+      const content = { scores: draft.scores, comments: draft.comments, feedback: draft.feedback, submit };
+      let r;
+      try {
+        r = await (link ? link.save(content) : saveEvaluation({ eventId, sessionId: session.id, rubricId: rubric.id, ...content }));
+      } catch {
+        return addToast("Sem conexão com o servidor. A ficha continua aqui: tente de novo.", "error", 6000);
+      }
       if (!r.ok) return addToast(r.error, "error", 5000);
       setDrafts((all) => ({ ...all, [rubric.id]: { ...all[rubric.id], status: r.data.status, dirty: false, by: judgeLabel } }));
       addToast(submit ? `${rubric.name}: ficha enviada (${pct(r.data.percent)}).` : "Rascunho salvo.", "success");
+      if (submit && link) return link.onSent();
       // Próxima rubrica ainda não enviada.
       if (submit) {
         const next = rubrics.find((x) => x.id !== rubric.id && drafts[x.id]?.status !== "submitted");
@@ -167,7 +220,7 @@ export function EvaluationForm({
           <ArrowLeft size={18} />
         </Link>
         <div className="min-w-0 flex-1">
-          <p className="kicker">/ SESSÃO DE AVALIAÇÃO</p>
+          {!link && <p className="kicker">/ SESSÃO DE AVALIAÇÃO</p>}
           <h1 className="break-words text-2xl font-bold tracking-tight">
             {session.teamNumber && <span className="mr-2 font-mono text-base-content/50">#{session.teamNumber}</span>}
             {session.teamName}
@@ -175,14 +228,18 @@ export function EvaluationForm({
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-base-content/60">
             {session.teamOrg && <span>{session.teamOrg}</span>}
             {session.roomName && <span>{session.roomName}</span>}
-            <span className="inline-flex items-center gap-1">
-              <Clock size={12} /> <LocalTime iso={session.startsAt} fallback="sem horário" /> · {session.durationMin} min
-            </span>
-            <SessionStatusPill status={session.status} />
+            {!link && (
+              <>
+                <span className="inline-flex items-center gap-1">
+                  <Clock size={12} /> <LocalTime iso={session.startsAt} fallback="sem horário" /> · {session.durationMin} min
+                </span>
+                <SessionStatusPill status={session.status} />
+              </>
+            )}
           </p>
           {session.notes && <p className="mt-2 text-sm text-base-content/70">{session.notes}</p>}
         </div>
-        {canEdit && session.status !== "done" && (
+        {allowed && !link && session.status !== "done" && (
           <div className="flex gap-2">
             {session.status === "absent" ? (
               <button type="button" className="btn btn-sm btn-outline" disabled={pending} onClick={() => markStatus("scheduled")}>
@@ -197,7 +254,9 @@ export function EvaluationForm({
         )}
       </div>
 
-      {!canEdit && (
+      {link?.name}
+
+      {!allowed && (
         <div className="mt-4 flex items-center gap-2 rounded-tl-xl rounded-br-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
           <Lock size={16} /> As avaliações estão travadas pela organização. Você pode consultar, mas não alterar.
         </div>
@@ -252,6 +311,17 @@ export function EvaluationForm({
                 )}
                 {draft.status === "draft" && <Tag className="border-base-content/25 text-base-content/60">RASCUNHO</Tag>}
               </div>
+              {sent && (
+                <div className="flex flex-wrap items-center gap-3 rounded-tl-xl rounded-br-xl border border-base-300 bg-base-100 px-4 py-3 text-sm">
+                  <Lock size={16} className="shrink-0" />
+                  <p className="min-w-0 flex-1 basis-60">Ficha enviada e fechada. {canReopen ? "Reabra para corrigir." : "Enviou por engano? Peça a um admin do evento para reabrir."}</p>
+                  {canReopen && (
+                    <button type="button" className="btn btn-sm btn-outline" disabled={pending} onClick={reopen}>
+                      <RotateCcw size={15} /> Reabrir ficha
+                    </button>
+                  )}
+                </div>
+              )}
 
               <Legend definition={rubric.definition} />
 
@@ -332,7 +402,7 @@ export function EvaluationForm({
       {rubric && draft && score && (
         <div data-action-bar role="region" aria-label="Envio da ficha" className="fixed inset-x-0 bottom-0 z-30 border-t border-base-300 bg-base-100/95 backdrop-blur">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-full sm:basis-0">
               <p className="truncate text-xs text-base-content/55">{rubric.name}</p>
               <p className="font-mono text-sm">
                 <b className="text-lg">{score.total.toLocaleString("pt-BR")}</b> / {score.max.toLocaleString("pt-BR")} · {pct(score.percent)} ·{" "}
@@ -342,17 +412,17 @@ export function EvaluationForm({
             </div>
             {canEdit && (
               <>
-                <button type="button" className="btn btn-outline" disabled={pending || !draft.dirty} onClick={() => save(false)}>
-                  <Save size={16} /> {draft.status === "submitted" ? "Salvar como rascunho" : "Salvar rascunho"}
+                <button type="button" className="btn btn-outline flex-1 sm:flex-none" disabled={pending || !draft.dirty} onClick={() => save(false)}>
+                  <Save size={16} /> Salvar rascunho
                 </button>
                 <button
                   type="button"
-                  className={`btn btn-primary ${cornerBtn}`}
-                  disabled={pending || (draft.status === "submitted" && !draft.dirty)}
+                  className={`btn btn-primary flex-1 sm:flex-none ${cornerBtn}`}
+                  disabled={pending}
                   onClick={() => save(true)}
                 >
                   {pending ? <span className="loading loading-spinner loading-sm" /> : <Send size={16} />}
-                  {draft.status === "submitted" ? "Reenviar ficha" : "Enviar ficha"}
+                  Enviar ficha
                 </button>
               </>
             )}

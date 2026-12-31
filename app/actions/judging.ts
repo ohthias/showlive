@@ -12,7 +12,6 @@ import {
   rubricEvaluations,
   rubrics,
   teams,
-  type JudgingSessionRow,
 } from "@/db/schema";
 import { AccessError, requireEventRole } from "@/lib/auth/access";
 import { cleanText, run, UserError } from "@/lib/auth/action";
@@ -24,12 +23,12 @@ import {
   LIMITS,
   roomRubrics,
   sanitizeComments,
-  sanitizeFeedback,
   sanitizeRubric,
   sanitizeScores,
   scoreRubric,
   submitProblems,
 } from "@/lib/judging/rubric";
+import { reopenSheet, SheetError, writeSheet } from "@/lib/judging/sheets";
 import { findPresetGroup } from "@/lib/judging/rubric-presets";
 import type { JudgingSessionStatus, RubricDefinition } from "@/lib/judging/rubric-types";
 import { codeAttemptBlocked, recordCodeFailure } from "@/lib/codes/code-attempts";
@@ -131,9 +130,10 @@ export async function saveRubric(eventId: string, rubricIdToSave: string | null,
         const comments = sanitizeComments(definition, e.comments);
         const s = scoreRubric(definition, scores);
         const stillOk = submitProblems(definition, scores, comments, e.feedback).length === 0;
+        const sent = e.status === "submitted" && stillOk;
         await db
           .update(rubricEvaluations)
-          .set({ scores, comments, total: s.total, maxTotal: s.max, status: e.status === "submitted" && stillOk ? "submitted" : "draft" })
+          .set({ scores, comments, total: s.total, maxTotal: s.max, status: sent ? "submitted" : "draft", sealed: sent && e.sealed })
           .where(eq(rubricEvaluations.id, e.id));
       }
       refresh(eventId);
@@ -298,9 +298,10 @@ export async function generateSchedule(eventId: string, input: GenerateScheduleI
     }
 
     // Só equipes que ainda não têm sessão.
-    const scheduled = new Set(
-      (await db.select({ t: judgingSessions.teamId }).from(judgingSessions).where(eq(judgingSessions.eventId, eventId))).map((r) => r.t),
-    );
+    const current = await db.select().from(judgingSessions).where(eq(judgingSessions.eventId, eventId));
+    // Avaliada pelo link de voluntários, mas ainda sem sala nem horário: recebe um agora.
+    const loose = new Map(current.filter((s) => !s.roomId && !s.startsAt && s.status === "in_progress").map((s) => [s.teamId, s.id]));
+    const scheduled = new Set(current.filter((s) => loose.get(s.teamId) !== s.id).map((s) => s.teamId));
     let list = (await db.select().from(teams).where(eq(teams.eventId, eventId))).filter((t) => !scheduled.has(t.id));
     if (!list.length) throw new UserError("Todas as equipes já têm horário. Marque “substituir” para refazer o cronograma.");
     if (input.order === "random") {
@@ -314,7 +315,10 @@ export async function generateSchedule(eventId: string, input: GenerateScheduleI
     } else list.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 
     const slots = buildSchedule({ teamIds: list.map((t) => t.id), roomIds, startMs: start.getTime(), durationMin, gapMin });
-    await db.insert(judgingSessions).values(slots.map((s) => ({ eventId, teamId: s.teamId, roomId: s.roomId, startsAt: s.startsAt, durationMin: s.durationMin })));
+    const fresh = slots.filter((s) => !loose.has(s.teamId));
+    if (fresh.length) await db.insert(judgingSessions).values(fresh.map((s) => ({ eventId, teamId: s.teamId, roomId: s.roomId, startsAt: s.startsAt, durationMin: s.durationMin })));
+    for (const s of slots.filter((x) => loose.has(x.teamId)))
+      await db.update(judgingSessions).set({ roomId: s.roomId, startsAt: s.startsAt, durationMin: s.durationMin, updatedAt: new Date() }).where(eq(judgingSessions.id, loose.get(s.teamId)!));
     refresh(eventId);
     return { created: slots.length };
   });
@@ -427,52 +431,25 @@ export async function saveEvaluation(input: EvaluationInput) {
     const [rubric] = await db.select().from(rubrics).where(and(eq(rubrics.id, input.rubricId), eq(rubrics.eventId, input.eventId))).limit(1);
     if (!rubric) throw new UserError("Rubrica não encontrada.");
     const room = session.roomId ? (await db.select().from(judgingRooms).where(eq(judgingRooms.id, session.roomId)).limit(1))[0] : null;
-    if (!roomRubrics([{ id: rubric.id }], room?.rubricIds).length) throw new UserError("Esta rubrica não é aplicada nesta sala.");
-
-    const def = rubric.definition;
-    const scores = sanitizeScores(def, input.scores);
-    const comments = sanitizeComments(def, input.comments);
-    const feedback = sanitizeFeedback(input.feedback);
-    if (input.submit) {
-      const problems = submitProblems(def, scores, comments, feedback);
-      if (problems.length) throw new UserError(problems[0].message + (problems.length > 1 ? ` (+${problems.length - 1})` : ""));
+    if (!roomRubrics([{ id: rubric.id }], room?.rubricIds).length) {
+      // Ficha que chegou pelo link de voluntários: segue editável aqui depois de reaberta.
+      const [kept] = await db
+        .select({ id: rubricEvaluations.id })
+        .from(rubricEvaluations)
+        .where(and(eq(rubricEvaluations.sessionId, session.id), eq(rubricEvaluations.rubricId, rubric.id)))
+        .limit(1);
+      if (!kept || judge.roomId) throw new UserError("Esta rubrica não é aplicada nesta sala.");
     }
-    const s = scoreRubric(def, scores);
-    const values = {
-      scores,
-      comments,
-      feedback,
-      total: s.total,
-      maxTotal: s.max,
-      status: input.submit ? ("submitted" as const) : ("draft" as const),
-      submittedBy: judge.by,
-      submittedByLabel: judge.label,
-      updatedAt: new Date(),
-    };
-    await db
-      .insert(rubricEvaluations)
-      .values({ ...values, eventId: input.eventId, sessionId: session.id, teamId: session.teamId, rubricId: rubric.id })
-      .onConflictDoUpdate({ target: [rubricEvaluations.sessionId, rubricEvaluations.rubricId], set: values });
 
-    await syncSessionStatus(session, room?.rubricIds ?? []);
-    refresh(input.eventId);
-    return { total: s.total, max: s.max, percent: s.percent, status: values.status };
+    try {
+      const saved = await writeSheet(db, session, rubric, input, { by: judge.by, label: judge.label });
+      refresh(input.eventId);
+      return saved;
+    } catch (err) {
+      if (err instanceof SheetError) throw new UserError(err.message);
+      throw err;
+    }
   });
-}
-
-/** Rascunho → "em avaliação"; todas as rubricas da sala enviadas → "concluída". */
-async function syncSessionStatus(session: JudgingSessionRow, roomRubricIds: string[]) {
-  if (session.status === "absent") return;
-  const db = await getDb();
-  const all = await db.select({ id: rubrics.id }).from(rubrics).where(eq(rubrics.eventId, session.eventId));
-  const needed = roomRubrics(all, roomRubricIds).map((r) => r.id);
-  const sheets = await db
-    .select({ rubricId: rubricEvaluations.rubricId, status: rubricEvaluations.status })
-    .from(rubricEvaluations)
-    .where(eq(rubricEvaluations.sessionId, session.id));
-  const sent = new Set(sheets.filter((s) => s.status === "submitted").map((s) => s.rubricId));
-  const status: JudgingSessionStatus = needed.length && needed.every((id) => sent.has(id)) ? "done" : sheets.length ? "in_progress" : session.status;
-  if (status !== session.status) await db.update(judgingSessions).set({ status, updatedAt: new Date() }).where(eq(judgingSessions.id, session.id));
 }
 
 /** Admin devolve uma ficha enviada para rascunho (a banca pode corrigir). */
@@ -480,12 +457,7 @@ export async function reopenEvaluation(eventId: string, evaluationId: string) {
   return run(async () => {
     await requireEventRole(eventId, "admin");
     const db = await getDb();
-    const [e] = await db
-      .update(rubricEvaluations)
-      .set({ status: "draft", updatedAt: new Date() })
-      .where(and(eq(rubricEvaluations.id, evaluationId), eq(rubricEvaluations.eventId, eventId)))
-      .returning({ sessionId: rubricEvaluations.sessionId });
-    if (e) await db.update(judgingSessions).set({ status: "in_progress" }).where(eq(judgingSessions.id, e.sessionId));
+    if (!(await reopenSheet(db, eventId, evaluationId))) throw new UserError("Ficha não encontrada.");
     refresh(eventId);
     return null;
   });
@@ -495,7 +467,11 @@ export async function deleteEvaluation(eventId: string, evaluationId: string) {
   return run(async () => {
     await requireEventRole(eventId, "admin");
     const db = await getDb();
-    await db.delete(rubricEvaluations).where(and(eq(rubricEvaluations.id, evaluationId), eq(rubricEvaluations.eventId, eventId)));
+    const [gone] = await db
+      .delete(rubricEvaluations)
+      .where(and(eq(rubricEvaluations.id, evaluationId), eq(rubricEvaluations.eventId, eventId)))
+      .returning({ sessionId: rubricEvaluations.sessionId });
+    if (gone) await db.update(judgingSessions).set({ status: "in_progress" }).where(and(eq(judgingSessions.id, gone.sessionId), eq(judgingSessions.status, "done")));
     refresh(eventId);
     return null;
   });

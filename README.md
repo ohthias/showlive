@@ -259,6 +259,23 @@ Instalação: `node discursos.instalar.mjs` na raiz e depois a migração
 Instalação: `node novidades.instalar.mjs` na raiz e depois a migração
 `drizzle/0014_event_tools.sql`.
 
+## Rubricas para voluntários
+
+Em **Avaliação › Rubricas**, cada rubrica tem o botão **Abrir para voluntários**:
+o link `/rubrica/LINK` abre sem conta, lista as equipes que faltam e mostra a
+ficha. Funciona em preparação e ao vivo; desativar troca o endereço.
+
+- **Uma resposta por equipe em cada rubrica**, venha do link, da sala ou do hub.
+  O índice `rubric_evaluations_one_answer` garante isso no banco.
+- Ficha enviada fica fechada para todos. Um admin usa **Reabrir** (em Rubricas ›
+  Respostas, na ficha ou no retorno da equipe) e ela volta como rascunho, com o
+  que já estava preenchido.
+- Equipe sem sessão ganha uma sem sala nem horário, que o **Gerar cronograma**
+  aproveita (`lib/judging/sheets.ts`).
+
+Instalação: `node rubricas.instalar.mjs` na raiz e depois a migração
+`drizzle/0015_rubric_links.sql`.
+
 ## Estilo do telão
 
 Em **Creator → Visual**, com prévia ao vivo do rascunho (a prévia muda
