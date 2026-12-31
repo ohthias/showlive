@@ -5,6 +5,7 @@ import { events } from "@/db/schema";
 import { apiCatalog, toApiEvent } from "@/lib/api/events";
 import { getIdentity } from "@/lib/auth/access";
 import { createEventFor, CreateEventError } from "@/lib/events/create";
+import { loadEventTemplates, summarizeTemplate } from "@/lib/events/templates";
 import type { CreateEventInput } from "@/lib/events/input";
 import { listMyEvents, loadPrefs, loadTemplates } from "@/lib/live/hub-data";
 
@@ -30,8 +31,9 @@ export async function GET(req: Request) {
   const userId = await bearerUser(req);
   if (!userId) return fail("Sua sessão não foi aceita pelo ShowLive. Saia e entre de novo.", 401);
   try {
-    const [list, prefs, templates] = await Promise.all([listMyEvents(userId), loadPrefs(userId), loadTemplates(userId)]);
-    return json({ events: list.map((e) => toApiEvent(e, site())), catalog: apiCatalog(prefs, templates), hubUrl: `${site()}/hub` });
+    const db = await getDb();
+    const [list, prefs, templates, eventTemplates] = await Promise.all([listMyEvents(userId), loadPrefs(userId), loadTemplates(userId), loadEventTemplates(db, userId)]);
+    return json({ events: list.map((e) => toApiEvent(e, site())), catalog: apiCatalog(prefs, templates, eventTemplates.map(summarizeTemplate)), hubUrl: `${site()}/hub` });
   } catch (err) {
     console.error("[api/v1/events]", err);
     return fail("Não foi possível carregar seus eventos agora.", 500);

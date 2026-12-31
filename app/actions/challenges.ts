@@ -10,7 +10,7 @@ import { run, UserError } from "@/lib/auth/action";
 import { newId, sanitizeChallenge, type Challenge } from "@/lib/competition/challenge";
 import { defaultLeague, sanitizeLeague, type ObrLeague } from "@/lib/obr/obr";
 import { nudge } from "@/lib/live/live-hub";
-import { DEFAULT_PREFS, type UserPrefs } from "@/lib/auth/prefs";
+import { cleanPrefs, type UserPrefs } from "@/lib/auth/prefs";
 import { rescoreMatches } from "@/lib/competition/matches";
 
 function validate(input: unknown): Challenge {
@@ -125,20 +125,7 @@ export async function savePreferences(patch: Partial<UserPrefs>) {
   return run(async () => {
     const { userId } = await auth();
     if (!userId) throw new UserError("Entre com sua conta RoboStage.");
-    const clean: Partial<UserPrefs> = {};
-    for (const [k, def] of Object.entries(DEFAULT_PREFS) as [keyof UserPrefs, unknown][]) {
-      const v = patch[k];
-      if (v === undefined) continue;
-      if (typeof def === "boolean" && typeof v === "boolean") (clean as Record<string, unknown>)[k] = v;
-      if (typeof def === "number" && Number.isFinite(Number(v))) (clean as Record<string, unknown>)[k] = Number(v);
-      if (typeof def === "string" && typeof v === "string") (clean as Record<string, unknown>)[k] = v.slice(0, 40);
-    }
-    if (clean.defaultRounds !== undefined) clean.defaultRounds = Math.min(8, Math.max(1, Math.round(clean.defaultRounds)));
-    if (clean.defaultTimerSec !== undefined) clean.defaultTimerSec = Math.min(3600, Math.max(10, Math.round(clean.defaultTimerSec)));
-    if (clean.defaultMesaCount !== undefined) clean.defaultMesaCount = Math.min(10, Math.max(1, Math.round(clean.defaultMesaCount)));
-    if (clean.defaultFormat && !["fll", "fll_fe", "obr", "custom", "alliance"].includes(clean.defaultFormat)) delete clean.defaultFormat;
-    if (clean.defaultRankingMode && !["best", "sum"].includes(clean.defaultRankingMode)) delete clean.defaultRankingMode;
-
+    const clean = cleanPrefs(patch);
     const db = await getDb();
     const [row] = await db.select().from(userPreferences).where(eq(userPreferences.userId, userId)).limit(1);
     const prefs = { ...(row?.prefs ?? {}), ...clean };

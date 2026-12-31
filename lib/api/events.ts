@@ -2,6 +2,7 @@ import { CHALLENGE_PRESETS, CHALLENGE_TYPES } from "@/lib/competition/challenge"
 import { formatLabel } from "@/lib/competition/event-format";
 import { SEASONS } from "@/lib/competition/seasons";
 import type { UserPrefs } from "@/lib/auth/prefs";
+import type { EventTemplateSummary } from "@/lib/events/templates";
 import type { MyEvent } from "@/lib/live/hub-data";
 
 /**
@@ -33,12 +34,14 @@ export function toApiEvent(e: MyEvent, site: string) {
   };
 }
 
-export function apiCatalog(prefs: UserPrefs, templates: { id: string; name: string; type: string; definition: { alliance?: unknown } }[]) {
+export function apiCatalog(prefs: UserPrefs, templates: { id: string; name: string; type: string; definition: { alliance?: unknown } }[], eventTemplates: EventTemplateSummary[] = []) {
   return {
     seasons: SEASONS.map((s) => ({ ...s })),
     presets: CHALLENGE_PRESETS.map(({ id, challenge }) => ({ id, name: challenge.name, type: challenge.type, objective: challenge.objective })),
     challengeTypes: Object.entries(CHALLENGE_TYPES).map(([id, t]) => ({ id, label: t.label, short: t.short })),
     templates: templates.filter((t) => !t.definition.alliance).map(({ id, name, type }) => ({ id, name, type })),
     defaults: { format: prefs.defaultFormat, season: prefs.defaultSeason, rounds: prefs.defaultRounds },
+    /** Para mandar em `eventTemplateId`: o formato e as regras vêm do template. */
+    eventTemplates: eventTemplates.map(({ id, name, description, format, detail }) => ({ id, name, description, format, detail })),
   };
 }

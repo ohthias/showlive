@@ -23,7 +23,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
   if (!tpl) notFound();
   return (
     <main id="conteudo" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-      <Link href="/hub/templates" className="inline-flex items-center gap-1 text-xs text-base-content/55 hover:text-base-content">
+      <Link href="/hub/templates?tipo=desafios" className="inline-flex items-center gap-1 text-xs text-base-content/55 hover:text-base-content">
         <ArrowLeft size={13} /> Templates
       </Link>
       <h1 className="mb-5 mt-1 text-2xl font-bold tracking-tight">{tpl.name}</h1>

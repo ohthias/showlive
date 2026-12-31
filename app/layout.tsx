@@ -12,7 +12,6 @@ export const metadata: Metadata = {
   title: { default: "ShowLive · RoboStage", template: "%s · ShowLive" },
   description:
     "Ranking ao vivo, mesa de arbitragem e telão para torneios de robótica. Crie o evento com sua conta RoboStage e compartilhe os códigos.",
-  icons: { icon: "/images/icon.png" },
   openGraph: {
     type: "website",
     locale: "pt_BR",

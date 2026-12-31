@@ -6,6 +6,7 @@ import type { PrizeConfig, PrizeWinner } from "@/lib/prizes/prizes";
 import type { VenueState } from "@/lib/ops/types";
 import type { OfflinePayload } from "@/lib/offline/types";
 import type { PageConfig } from "@/lib/page/page";
+import type { EventBlueprint } from "@/lib/events/blueprint-types";
 import type { Answer, FormConfig } from "@/lib/registration/form";
 import type { RegistrationStatus } from "@/lib/registration/registration";
 import type { UserPrefs } from "@/lib/auth/prefs";
@@ -421,6 +422,35 @@ export const challengeTemplates = pgTable(
     ...timestamps,
   },
   (t) => [index("challenge_templates_owner_idx").on(t.ownerId)],
+);
+
+/** Rubricas salvas pelo usuário. Cada evento guarda a própria cópia. */
+export const rubricTemplates = pgTable(
+  "rubric_templates",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id").notNull(),
+    name: text("name").notNull(),
+    description: text("description"),
+    weight: doublePrecision("weight").notNull().default(1),
+    definition: jsonb("definition").$type<RubricDefinition>().notNull(),
+    ...timestamps,
+  },
+  (t) => [index("rubric_templates_owner_idx").on(t.ownerId)],
+);
+
+/** Eventos salvos como ponto de partida: só a configuração (lib/events/blueprint.ts). */
+export const eventTemplates = pgTable(
+  "event_templates",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerId: text("owner_id").notNull(),
+    name: text("name").notNull(),
+    description: text("description"),
+    blueprint: jsonb("blueprint").$type<EventBlueprint>().notNull(),
+    ...timestamps,
+  },
+  (t) => [index("event_templates_owner_idx").on(t.ownerId)],
 );
 
 /* ------------------------------------------- preferências do usuário */

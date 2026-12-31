@@ -148,6 +148,20 @@
       "when": 1798670000000,
       "tag": "0020_operations",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798680000000,
+      "tag": "0021_rubric_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798690000000,
+      "tag": "0022_event_templates",
+      "breakpoints": true
     }
   ]
 }

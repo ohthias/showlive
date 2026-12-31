@@ -72,12 +72,40 @@ desempate e nos playoffs.
 - Fora do ar, a organização acompanha pelo hub e vê o telão em
   `/hub/:id/previa`.
 
-## Preferências do usuário
+## Templates
 
-`/hub/preferencias`: formato, temporada, tema, rodadas, cronômetro, critério
-do ranking, nº de mesas, exibição do telão (padrões de evento novo), além de
-"confirmar antes de enviar" e "manter tela ligada" para quando a própria pessoa
-arbitra.
+`/hub/templates`, em três abas. Tudo é da conta de quem criou, e cada evento
+guarda a própria cópia: mudar ou apagar um template não mexe em evento.
+
+- **Eventos** — a configuração inteira: formato, desafio ou arenas, rodadas,
+  mesas, rubricas, salas, regras, visual do telão, local, formulário de
+  inscrição, conduta, página, planta e prêmios. Nunca guarda equipes, pessoas,
+  data, notas, partidas, inscrições recebidas nem códigos. Nasce em **Novo
+  template**, no botão **Template** da lista de eventos ou em Configurações do
+  evento, onde também dá para salvar por cima de um que já existe. Até 30.
+- **Rubricas** — escala, critérios e pesos. Do zero, de um modelo pronto ou do
+  marcador ao lado de uma rubrica do evento. Até 50.
+- **Desafios** — os do construtor. Até 50.
+
+Usar um template não publica nada: inscrições, página e planta começam fora do ar.
+Criar, duplicar e usar template passam pela mesma configuração
+(`lib/events/blueprint.ts`). Configuração nova de evento que deva ir junto
+entra em `snapshotEvent` e em `createFromBlueprint`. Na API, o campo é
+`eventTemplateId`, e o catálogo traz a lista em `eventTemplates`.
+
+## Novo evento
+
+A janela segue a do painel do RoboStage. O kit dela
+(`components/stage/core/FormDialog.tsx`) veio de `@robostage/stageui`: mudança
+de visual começa lá.
+
+## Configurações gerais
+
+`/hub/configuracoes` (antes, `/hub/preferencias`), da conta: quem organiza,
+contato, local de sempre, template inicial e os padrões de evento novo, telão,
+mesas e voluntários, além de "confirmar antes de enviar" e "manter tela
+ligada" para quando a própria pessoa arbitra. Eventos que já existem não mudam.
+Chave nova entra em `UserPrefs` e `DEFAULT_PREFS`; `cleanPrefs` cuida do resto.
 
 ## Configurações do evento
 

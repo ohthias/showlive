@@ -14,6 +14,12 @@ export interface CreateEventInput {
    */
   source?: { kind: "preset"; id: string } | { kind: "template"; id: string } | { kind: "blank"; type: ChallengeType } | { kind: "alliance-preset"; id: string };
   roundCount?: number;
+  /**
+   * Template de evento salvo na conta. Formato, regras, rodadas, mesas,
+   * avaliação e visual vêm dele; daqui valem só nome, data, local, equipes,
+   * inscrições e tema.
+   */
+  eventTemplateId?: string | null;
 
   /** ISO 8601. */
   startsAt?: string | null;
@@ -26,6 +32,8 @@ export interface CreateEventInput {
   teamsText?: string;
   /** Grupo de rubricas (lib/judging/rubric-presets) e quantas salas criar. */
   rubricGroup?: string | null;
+  /** Rubricas salvas na conta, além das do grupo. */
+  rubricTemplateIds?: string[];
   roomCount?: number;
   requireApproval?: boolean;
   hideScores?: boolean;

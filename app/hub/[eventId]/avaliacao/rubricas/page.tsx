@@ -4,6 +4,8 @@ import { rubricEvaluations, rubricLinks } from "@/db/schema";
 import { RubricManager } from "@/components/judging/RubricManager";
 import { loadHubEvent } from "@/lib/live/hub-data";
 import { loadRubrics } from "@/lib/judging/judging";
+import { allCriteria } from "@/lib/judging/rubric";
+import { loadRubricTemplates } from "@/lib/judging/rubric-templates";
 import { loadAnswers } from "@/lib/judging/sheets";
 import { RUBRIC_PRESET_GROUPS, suggestedPresetGroup } from "@/lib/judging/rubric-presets";
 
@@ -12,15 +14,16 @@ export const metadata = { title: "Rubricas" };
 
 export default async function RubricsPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  const { event } = await loadHubEvent(eventId, "admin");
+  const { event, userId } = await loadHubEvent(eventId, "admin");
   const db = await getDb();
-  const [list, counts] = await Promise.all([
+  const [list, counts, templates] = await Promise.all([
     loadRubrics(event.id),
     db
       .select({ rubricId: rubricEvaluations.rubricId, n: sql<number>`count(*)::int` })
       .from(rubricEvaluations)
       .where(eq(rubricEvaluations.eventId, event.id))
       .groupBy(rubricEvaluations.rubricId),
+    loadRubricTemplates(db, userId),
   ]);
   const n = new Map(counts.map((c) => [c.rubricId, c.n]));
   const ids = list.map((r) => r.id);
@@ -48,6 +51,7 @@ export default async function RubricsPage({ params }: { params: Promise<{ eventI
           sections: p.definition.sections.map((s) => ({ title: s.title, criteria: s.criteria.map((c) => c.label) })),
         })),
       }))}
+      templates={templates.map((t) => ({ id: t.id, name: t.name, description: t.description, criteria: allCriteria(t.definition).length }))}
       suggested={suggestedPresetGroup(event.format)}
     />
   );
