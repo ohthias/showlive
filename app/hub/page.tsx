@@ -71,6 +71,23 @@ export default async function HubHome({ searchParams }: { searchParams: Promise<
           >
             <CreateEventButton {...create} />
           </EmptyState>
+          <h2 className="mt-8 text-lg font-black tracking-tight">Ou comece de um pré-pronto</h2>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {options.readyTemplates.map((t) => (
+              <li key={t.id}>
+                <Link
+                  href={`/hub?novo=${t.id}`}
+                  className="flex h-full items-start gap-3 rounded-tl-2xl rounded-br-2xl rounded-tr-md rounded-bl-md border border-base-300 bg-base-100 p-4 transition-colors hover:border-base-content/40"
+                >
+                  <span aria-hidden className="h-10 w-3 shrink-0 rounded-tl-md rounded-br-md" style={{ background: `linear-gradient(${t.colors[1]} 45%, ${t.colors[0]} 45%)` }} />
+                  <span className="min-w-0">
+                    <span className="block font-bold">{t.name}</span>
+                    <span className="mt-0.5 block text-[13px] text-base-content/65">{t.description}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowRight, Copy, Pencil, Trash2 } from "lucide-react";
+import { ArrowRight, BookmarkPlus, Copy, Pencil, Trash2 } from "lucide-react";
 import { deleteEventTemplate, deleteRubricTemplate, duplicateEventTemplate, duplicateRubricTemplate, renameEventTemplate } from "@/app/actions/templates";
 import { Field, FormDialog } from "@/components/stage/core/FormDialog";
 import { useConfirm } from "@/components/ui/Confirm";
@@ -65,6 +65,39 @@ export function TemplateCardActions({ kind, id, name, description }: { kind: key
         </button>
       </div>
       {editing && <Rename id={id} name={name} description={description} onClose={() => setEditing(false)} />}
+    </div>
+  );
+}
+
+/** Rodapé de um pré-pronto: usar já, ou guardar uma cópia para mudar. */
+export function ReadyTemplateActions({ id, name }: { id: string; name: string }) {
+  const [pending, start] = useTransition();
+  const { addToast } = useToast();
+  return (
+    <div className="mt-auto pt-4">
+      <div className="flex flex-wrap items-center gap-1 border-t border-base-300 pt-3">
+        <Link href={`/hub?novo=${id}`} className="btn btn-primary btn-xs gap-1 rounded-md max-sm:min-h-9" aria-label={`Usar ${name}`}>
+          Usar <ArrowRight size={12} />
+        </Link>
+        <button
+          type="button"
+          className="btn btn-ghost btn-xs max-sm:min-h-9"
+          disabled={pending}
+          aria-label={`Guardar ${name} nos meus templates`}
+          onClick={() =>
+            start(async () => {
+              try {
+                const r = await duplicateEventTemplate(id);
+                addToast(r.ok ? "Guardado nos seus templates." : r.error, r.ok ? "success" : "error");
+              } catch {
+                addToast("Sem conexão com o servidor. Nada foi salvo.", "error");
+              }
+            })
+          }
+        >
+          <BookmarkPlus size={12} /> Guardar nos meus
+        </button>
+      </div>
     </div>
   );
 }

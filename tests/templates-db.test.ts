@@ -10,6 +10,8 @@ import { snapshotEvent } from "@/lib/events/blueprint";
 import { blueprintFromInput, createEventFor } from "@/lib/events/create";
 import type { CreateEventInput } from "@/lib/events/input";
 import { insertEventTemplate, loadEventTemplate, loadEventTemplates, MAX_EVENT_TEMPLATES, removeEventTemplate, summarizeTemplate, updateEventTemplate } from "@/lib/events/templates";
+import { READY_TEMPLATES } from "@/lib/events/ready-templates";
+import { sanitizePrize } from "@/lib/prizes/prizes";
 import { blankRubric } from "@/lib/judging/rubric";
 import { loadRubricTemplates, loadRubricTemplatesById, removeRubricTemplate, rubricToTemplate, writeRubricTemplate } from "@/lib/judging/rubric-templates";
 import { DEFAULT_PAGE } from "@/lib/page/page";
@@ -134,6 +136,44 @@ describe("templates de evento", () => {
       };
       expect(await strip(viaTemplate.id)).toEqual(await strip(direct.id));
     }
+  });
+});
+
+describe("templates pré-prontos", () => {
+  it("todos viram evento, com ids próprios, e nada nasce no ar", async () => {
+    expect(new Set(READY_TEMPLATES.map((t) => t.id)).size).toBe(READY_TEMPLATES.length);
+    for (const t of READY_TEMPLATES) {
+      // Cabe na preferência "Começar" (40 caracteres).
+      expect(t.id).toMatch(/^pronto:[a-z-]{3,33}$/);
+      const { id, format } = await make({ name: t.name, format: "fll", eventTemplateId: t.id });
+      expect(format, t.id).toBe(t.input.format);
+      expect((await eventOf(id)).status).toBe("draft");
+      const roundIds = (await db.select().from(rounds).where(eq(rounds.eventId, id))).map((r) => r.id);
+      for (const m of await db.select().from(accessCodes).where(eq(accessCodes.eventId, id))) for (const r of m.allowedRoundIds ?? []) expect(roundIds).toContain(r);
+      const rubricIds = (await db.select().from(rubrics).where(eq(rubrics.eventId, id))).map((r) => r.id);
+      const list = await db.select().from(prizes).where(eq(prizes.eventId, id));
+      expect(list).toHaveLength(t.prizes?.length ?? 0);
+      for (const { config: c } of list) {
+        expect(sanitizePrize(c, new Set())).toEqual(c);
+        if (c.source?.startsWith("rubric:")) expect(rubricIds).toContain(c.source.slice(7));
+      }
+    }
+  });
+
+  it("OBR: cada arena tem a sua mesa e a sua rodada", async () => {
+    const { id } = await make({ eventTemplateId: "pronto:obr-etapa" });
+    const rs = await db.select().from(rounds).where(eq(rounds.eventId, id)).orderBy(asc(rounds.position));
+    const ms = await db.select().from(accessCodes).where(eq(accessCodes.eventId, id)).orderBy(asc(accessCodes.createdAt));
+    expect(ms.map((m) => [m.label, m.allowedRoundIds])).toEqual(rs.map((r, i) => [`Arena ${i + 1}`, [r.id]]));
+    expect(await settingsOf(id)).toMatchObject({ rankingMode: "best2", requireApproval: true });
+  });
+
+  it("da conta entram só local, organização e temporada; id inventado é recusado", async () => {
+    await db.insert(userPreferences).values({ userId: "edu", prefs: { defaultLocation: "Quadra", organizer: "Clube", defaultSeason: "submerged", defaultRounds: 7, defaultPlayoffs: "final" } });
+    const { id } = await make({ eventTemplateId: "pronto:fll-amistoso" }, { userId: "edu", email: "e@e", name: "Edu" });
+    expect(await eventOf(id)).toMatchObject({ location: "Quadra", season: "submerged" });
+    expect(await db.select().from(rounds).where(eq(rounds.eventId, id))).toHaveLength(3);
+    await expect(make({ eventTemplateId: "pronto:nada" })).rejects.toThrow("Template de evento não encontrado");
   });
 });
 

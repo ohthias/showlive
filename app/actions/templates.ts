@@ -10,6 +10,7 @@ import { cleanText, run, UserError, type ActionResult } from "@/lib/auth/action"
 import { snapshotEvent } from "@/lib/events/blueprint";
 import { blueprintFromInput, CreateEventError, prefsOf } from "@/lib/events/create";
 import type { CreateEventInput } from "@/lib/events/input";
+import { isReadyId, loadReadyTemplate } from "@/lib/events/ready-templates";
 import { insertEventTemplate, loadEventTemplate, removeEventTemplate, updateEventTemplate } from "@/lib/events/templates";
 import { LIMITS, sanitizeRubric } from "@/lib/judging/rubric";
 import { loadRubricTemplatesById, removeRubricTemplate, rubricToTemplate, TemplateError, writeRubricTemplate } from "@/lib/judging/rubric-templates";
@@ -141,9 +142,10 @@ export async function duplicateEventTemplate(id: string) {
   return act(async () => {
     const userId = await me();
     const db = await getDb();
-    const t = await loadEventTemplate(db, userId, id);
+    const ready = isReadyId(id);
+    const t = ready ? await loadReadyTemplate(db, id, await prefsOf(db, userId)) : await loadEventTemplate(db, userId, id);
     if (!t) throw new UserError("Template não encontrado.");
-    return { id: await insertEventTemplate(db, userId, { name: `${t.name.slice(0, 72)} (cópia)`, description: t.description, blueprint: t.blueprint }) };
+    return { id: await insertEventTemplate(db, userId, { name: ready ? t.name : `${t.name.slice(0, 72)} (cópia)`, description: t.description, blueprint: t.blueprint }) };
   });
 }
 
