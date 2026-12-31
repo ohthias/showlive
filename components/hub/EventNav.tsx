@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { BookOpen, LifeBuoy, UserCheck, Mic, CalendarDays, ClipboardList, Gauge, KeyRound, Map as MapIcon, NotebookPen, Palette, Settings2, Sparkles, Swords, Trophy, Users } from "lucide-react";
+import { BookOpen, ChartNoAxesCombined, LifeBuoy, UserCheck, Mic, CalendarDays, ClipboardList, Gauge, KeyRound, Map as MapIcon, NotebookPen, Palette, Settings2, Sparkles, Swords, Trophy, Users } from "lucide-react";
 
 const ITEMS = [
   { href: "", label: "Visão geral", icon: Gauge, admin: false },
+  { href: "/resumo", label: "Resumo", icon: ChartNoAxesCombined, admin: true },
   { href: "/desafio", label: "Desafio", icon: Sparkles, admin: true, only: "custom" },
   { href: "/desafio", label: "Súmula e alianças", icon: Sparkles, admin: true, only: "alliance" },
   { href: "/desafio", label: "Regras", icon: BookOpen, admin: false, only: "fll_fe" },

@@ -1,0 +1,8 @@
+/* Resumo pós-evento: impressão em A4. globals.css esconde tudo, menos as folhas. */
+@media print {
+  .recap-sheet, .recap-sheet * { visibility: visible; }
+  .recap-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .recap-sheet h3, .recap-sheet div > h4, .recap-sheet .recap-head { break-after: avoid; }
+  .recap-sheet .recap-keep { break-inside: avoid; }
+  .recap-sheet .recap-noprint, .recap-sheet .recap-noprint * { display: none !important; }
+}

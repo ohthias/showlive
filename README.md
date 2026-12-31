@@ -276,6 +276,22 @@ ficha. Funciona em preparação e ao vivo; desativar troca o endereço.
 Instalação: `node rubricas.instalar.mjs` na raiz e depois a migração
 `drizzle/0015_rubric_links.sql`.
 
+## Resumo pós-evento
+
+`/hub/:id/resumo` (admins) mostra um ponto alto e um baixo de cada quesito:
+arena, ritmo, arbitragem, rubricas, cronograma, credenciamento e chamados. Abaixo
+vêm os detalhes, o gráfico de resultados por meia hora e as anotações da
+organização, com o que melhorar no próximo evento. Dá para copiar como texto ou
+imprimir em PDF. Antes de encerrar, o resumo aparece como parcial.
+
+- Tudo sai do que já está gravado (`lib/recap`). Quesito sem registro aparece
+  como sem dados, nunca como ponto baixo.
+- Cronograma, credenciamento e chamados são opcionais: sem as tabelas deles, o
+  resumo segue com o resto.
+
+Instalação: `node resumo.instalar.mjs` na raiz e depois a migração
+`drizzle/0016_recap_notes.sql`.
+
 ## Estilo do telão
 
 Em **Creator → Visual**, com prévia ao vivo do rascunho (a prévia muda

@@ -807,3 +807,23 @@ export const rubricLinks = pgTable("rubric_links", {
   slug: text("slug").notNull().unique(),
   shared: boolean("shared").notNull().default(false),
 });
+
+/* --------------------------------------------------- resumo pós-evento */
+
+/** Anotações da organização no resumo. O resto dele é calculado (lib/recap). */
+export const recapNotes = pgTable(
+  "recap_notes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Quesito e tipo: ver AREAS e NOTE_KINDS em lib/recap/recap.ts. */
+    area: text("area").notNull(),
+    kind: text("kind").notNull(),
+    text: text("text").notNull(),
+    byLabel: text("by_label").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("recap_notes_event_idx").on(t.eventId, t.createdAt)],
+);
