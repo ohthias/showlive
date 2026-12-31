@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Challenge } from "@/lib/competition/challenge-types";
+import type { RegistrationStatus } from "@/lib/registration/registration";
 import type { UserPrefs } from "@/lib/auth/prefs";
 import type { ObrLeague, RoundMeta } from "@/lib/obr/obr-types";
 import type { AllianceSlot, MatchResult } from "@/lib/competition/alliance-types";
@@ -833,4 +834,55 @@ export const recapNotes = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("recap_notes_event_idx").on(t.eventId, t.createdAt)],
+);
+
+/* ------------------------------------------- inscrição de equipes */
+
+/** Página pública de inscrição (/inscricao/SLUG). Fechar não troca o endereço. */
+export const eventRegistration = pgTable("event_registration", {
+  eventId: uuid("event_id")
+    .primaryKey()
+    .references(() => events.id, { onDelete: "cascade" }),
+  slug: text("slug").notNull().unique(),
+  open: boolean("open").notNull().default(false),
+  autoApprove: boolean("auto_approve").notNull().default(false),
+  /** Vagas do evento, contando as equipes já cadastradas. null = só o limite do ShowLive. */
+  maxTeams: integer("max_teams"),
+  closesAt: timestamp("closes_at", { withTimezone: true }),
+  info: text("info").notNull().default(""),
+  rulesUrl: text("rules_url"),
+  contact: text("contact").notNull().default(""),
+});
+
+/**
+ * Pedidos de inscrição, com o contato do responsável. Só admins leem: nada
+ * daqui vai ao snapshot. Gravados por showlive_register_team (migração 0018).
+ */
+export const teamRegistrations = pgTable(
+  "team_registrations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Endereço secreto em que a equipe acompanha o pedido. */
+    token: text("token").notNull().unique(),
+    name: text("name").notNull(),
+    number: text("number"),
+    organization: text("organization"),
+    contactName: text("contact_name").notNull(),
+    contactEmail: text("contact_email").notNull(),
+    contactPhone: text("contact_phone"),
+    people: integer("people"),
+    note: text("note").notNull().default(""),
+    status: text("status").$type<RegistrationStatus>().notNull(),
+    teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
+    decidedByLabel: text("decided_by_label"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("team_registrations_one_active").on(t.eventId, sql`lower(${t.name})`).where(sql`${t.status} IN ('pending', 'waitlist')`),
+    index("team_registrations_event_idx").on(t.eventId, t.createdAt),
+  ],
 );

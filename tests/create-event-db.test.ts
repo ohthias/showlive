@@ -134,10 +134,10 @@ describe("criar evento", () => {
 
 describe("duplicar um evento criado pelo RoboStage", () => {
   it("a cópia não herda o vínculo nem a data", async () => {
-    const { id } = await make({ robostageEventId: "cal-2", startsAt: "2027-03-20T11:00:00Z", rubricGroup: "fll", roomCount: 2 });
+    const { id } = await make({ robostageEventId: "cal-2", startsAt: "2027-03-20T11:00:00Z", location: "Ginásio", rubricGroup: "fll", roomCount: 2 });
     const { event } = await load(id);
     const copy = await load(await duplicateEvent(db, event, me, { name: "Cópia", teams: true, judging: true, members: true }));
-    expect(copy.event).toMatchObject({ status: "draft", robostageEventId: null, startsAt: null });
+    expect(copy.event).toMatchObject({ status: "draft", robostageEventId: null, startsAt: null, location: "Ginásio" });
     expect([copy.rubrics.length, copy.rooms.length]).toEqual([3, 2]);
   });
 });

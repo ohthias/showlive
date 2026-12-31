@@ -272,6 +272,20 @@ ficha. Funciona em preparação e ao vivo; desativar troca o endereço.
 
 Migração: `drizzle/0015_rubric_links.sql`.
 
+## Inscrição de equipes
+
+`/inscricao/LINK` recebe inscrições sem conta, com o evento em preparação. Em
+`/hub/:id/inscricoes` (admins) ficam o link, as vagas, o prazo, o texto da
+página e os pedidos.
+
+- Pedido: para conferir → confirmada, lista de espera ou recusada. Confirmar cria
+  a equipe na mesma instrução SQL.
+- A última vaga não é disputada: `showlive_register_team` (migração 0018) trava a
+  linha do evento e decide em fila.
+- A equipe acompanha em `/inscricao/LINK/TOKEN`. O ShowLive não envia e-mail.
+- **Contatos** ficam em `team_registrations`, só para admins, e nunca entram no
+  snapshot. O dono pode apagá-los.
+
 ## Hub: fio, funções e criação
 
 O Hub responde "o que precisa de mim agora?" com o modelo da Bancada do RoboStage.

@@ -5,6 +5,7 @@ import {
   activity,
   challengeTemplates,
   eventMembers,
+  eventRegistration,
   eventSettings,
   events,
   judgingRooms,
@@ -16,6 +17,7 @@ import {
 import { mergePrefs, type UserPrefs } from "@/lib/auth/prefs";
 import { findAlliancePreset } from "@/lib/competition/alliance-presets";
 import { blankChallenge, CHALLENGE_PRESETS, CHALLENGE_TYPES, sanitizeChallenge, type Challenge, type ChallengeType } from "@/lib/competition/challenge";
+import { linkSlug } from "@/lib/codes/link-slug";
 import { futureEditionChallenge } from "@/lib/competition/future-edition";
 import { isSeason } from "@/lib/competition/seasons";
 import { MAX_TEAMS, MAX_TEAMS_TEXT, parseTeamList } from "@/lib/competition/team-list";
@@ -221,21 +223,29 @@ export async function createEventFor(
         })),
       ),
       db.insert(activity).values({ eventId, kind: "event_created", payload: { by: owner.name ?? undefined } }),
+      raw.registration
+        ? db
+            .insert(eventRegistration)
+            .values({
+              eventId,
+              slug: linkSlug(),
+              open: true,
+              maxTeams: raw.registration.maxTeams ? int(raw.registration.maxTeams, 1, MAX_TEAMS, MAX_TEAMS) : null,
+            })
+        : null,
       roundRows.length ? db.insert(rounds).values(roundRows) : null,
       teamRows.length ? db.insert(teams).values(teamRows.map((t) => ({ ...t, eventId }))) : null,
       presets.length
-        ? db
-            .insert(rubrics)
-            .values(
-              presets.map((p, i) => ({
-                eventId,
-                name: p.name,
-                description: p.description,
-                definition: sanitizeRubric(p.definition),
-                weight: p.weight ?? 1,
-                position: i + 1,
-              })),
-            )
+        ? db.insert(rubrics).values(
+            presets.map((p, i) => ({
+              eventId,
+              name: p.name,
+              description: p.description,
+              definition: sanitizeRubric(p.definition),
+              weight: p.weight ?? 1,
+              position: i + 1,
+            })),
+          )
         : null,
       roomCount ? db.insert(judgingRooms).values(Array.from({ length: roomCount }, (_, i) => ({ eventId, name: `Sala ${i + 1}`, code: null }))) : null,
     ]);

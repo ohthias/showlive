@@ -89,6 +89,8 @@ export function CreateEventButton({
 
   // 3. Equipes
   const [teamsText, setTeamsText] = useState("");
+  const [registration, setRegistration] = useState(false);
+  const [maxTeams, setMaxTeams] = useState("");
   const list = useMemo(() => parseTeamList(teamsText), [teamsText]);
 
   // 4. Regras e avaliação
@@ -116,6 +118,8 @@ export function CreateEventButton({
     setWhen("");
     setLocation("");
     setTeamsText("");
+    setRegistration(false);
+    setMaxTeams("");
     setThemeId("");
     setPlayoffs("off");
     setRequireApproval(false);
@@ -139,6 +143,7 @@ export function CreateEventButton({
         requireApproval,
         hideScores,
         playoffs,
+        registration: registration ? { maxTeams: Number(maxTeams) || null } : null,
         rubricGroup: judging && group ? group.id : null,
         roomCount: rooms,
       });
@@ -162,7 +167,8 @@ export function CreateEventButton({
     }`;
 
   const summary = [
-    list.teams.length ? plural(list.teams.length, "equipe", "equipes") : "sem equipes ainda",
+    list.teams.length ? plural(list.teams.length, "equipe", "equipes") : registration ? null : "sem equipes ainda",
+    registration ? `inscrições abertas${Number(maxTeams) ? ` para ${plural(Number(maxTeams), "vaga", "vagas")}` : ""}` : null,
     format === "alliance" ? null : plural(format === "obr" ? 3 : rounds, "rodada", "rodadas"),
     plural(mesas, "mesa", "mesas"),
     playoffs === "off" || format === "alliance" ? null : playoffs === "final" ? "final direta" : "semifinal e final",
@@ -487,8 +493,28 @@ export function CreateEventButton({
 
                 {step === 2 && (
                   <div className="space-y-3 py-2">
+                    <div className="border-y border-base-300">
+                      <Toggle
+                        label="Abrir inscrições por link"
+                        hint="As equipes se inscrevem sozinhas e você confirma cada uma no painel."
+                        on={registration}
+                        set={setRegistration}
+                      />
+                      {registration && (
+                        <label className="flex items-center justify-between gap-4 pb-3">
+                          <span className="text-sm font-medium">Vagas (em branco, sem limite)</span>
+                          <input
+                            inputMode="numeric"
+                            maxLength={3}
+                            value={maxTeams}
+                            onChange={(e) => setMaxTeams(e.target.value.replace(/\D/g, ""))}
+                            className="input input-bordered w-24 text-right font-mono"
+                          />
+                        </label>
+                      )}
+                    </div>
                     <label className="block">
-                      <span className="text-sm font-medium">Lista de equipes, uma por linha</span>
+                      <span className="text-sm font-medium">Já tem a lista? Cole aqui, uma equipe por linha</span>
                       <textarea
                         value={teamsText}
                         onChange={(e) => setTeamsText(e.target.value)}

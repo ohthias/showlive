@@ -8,6 +8,10 @@ export interface HubFacts {
   judging: JudgingFacts;
   awards: { slides: number; live: boolean };
   recapNotes: number;
+  registration: { open: boolean; pending: number; waitlist: number };
+  /** Credenciamento: equipes que já chegaram e quantas estão com tudo conferido. */
+  checkin: { arrived: number; ready: number };
+  schedule: { exists: boolean; published: boolean };
 }
 
 export interface JudgingFacts {

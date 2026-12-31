@@ -67,15 +67,26 @@ function preparation({ snapshot: s, facts, isAdmin }: ThreadInput): Thread {
   const quals = s.rounds.filter((r) => r.kind === "qualifying").length;
   const isAlliance = f === "alliance";
   const { rubrics, rooms, sessions } = facts.judging;
-  const judgingMissing = [!rubrics && "rubricas", !rooms && "salas", !sessions && "cronograma"].filter(Boolean).join(", ");
+  const reg = facts.registration;
+  const judgingMissing = [!rubrics && "rubricas", !rooms && "salas", !sessions && "horários"].filter(Boolean).join(", ");
 
   const drafts: Draft[] = [
     {
       id: "teams",
       label: "Equipes",
       done: !blockers.some((b) => b.step === "teams"),
-      detail: teams ? plural(teams, "equipe cadastrada", "equipes cadastradas") : "Cole a lista inteira, uma equipe por linha.",
-      action: { label: teams ? "Ver equipes" : "Cadastrar equipes", href: `${base}/equipes` },
+      detail:
+        (teams
+          ? plural(teams, "equipe cadastrada", "equipes cadastradas")
+          : reg.open
+            ? "As inscrições estão abertas"
+            : "Cole a lista inteira ou abra as inscrições") +
+        (reg.pending ? `, ${plural(reg.pending, "inscrição para conferir", "inscrições para conferir")}.` : "."),
+      warn: reg.pending > 0,
+      action:
+        reg.pending || (!teams && reg.open)
+          ? { label: "Ver inscrições", href: `${base}/inscricoes` }
+          : { label: teams ? "Ver equipes" : "Cadastrar equipes", href: `${base}/equipes` },
     },
     {
       id: "rules",
@@ -142,6 +153,18 @@ function preparation({ snapshot: s, facts, isAdmin }: ThreadInput): Thread {
       action: { label: "Preparar", href: `${base}/avaliacao${!rubrics ? "/rubricas" : !rooms ? "/salas" : ""}` },
     },
     {
+      id: "schedule",
+      label: "Cronograma",
+      done: facts.schedule.exists,
+      optional: true,
+      detail: facts.schedule.published
+        ? "Publicado para as equipes."
+        : facts.schedule.exists
+          ? "Montado, mas só a organização vê."
+          : "Dias, horários e atividades do evento.",
+      action: { label: facts.schedule.exists ? "Abrir" : "Montar", href: `${base}/cronograma` },
+    },
+    {
       id: "awards",
       label: "Premiação",
       done: facts.awards.slides > 0,
@@ -150,6 +173,16 @@ function preparation({ snapshot: s, facts, isAdmin }: ThreadInput): Thread {
         ? `Cerimônia com ${plural(facts.awards.slides, "slide", "slides")}`
         : "Dá para montar antes e preencher as vencedoras depois.",
       action: { label: facts.awards.slides ? "Abrir" : "Montar", href: `${base}/premiacao` },
+    },
+    {
+      id: "checkin",
+      label: "Credenciamento",
+      done: teams > 0 && facts.checkin.ready >= teams,
+      optional: true,
+      detail: facts.checkin.arrived
+        ? `${facts.checkin.arrived} de ${plural(teams, "equipe chegou", "equipes chegaram")}, ${facts.checkin.ready} com tudo conferido.`
+        : "No dia, marque quem chegou e o que falta entregar.",
+      action: { label: "Abrir", href: `${base}/credenciamento` },
     },
     {
       id: "live",
@@ -162,7 +195,8 @@ function preparation({ snapshot: s, facts, isAdmin }: ThreadInput): Thread {
   const required = drafts.filter((d) => !d.optional && d.id !== "live");
   return {
     title: "O que falta para ir ao vivo",
-    steps: strip(sequence(drafts), () => isAdmin),
+    // Cronograma e credenciamento são abertos a qualquer membro do evento.
+    steps: strip(sequence(drafts), (x) => isAdmin || x.id === "checkin" || x.id === "schedule"),
     progress: { done: required.filter((d) => d.done).length, total: required.length },
   };
 }

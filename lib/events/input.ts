@@ -30,6 +30,8 @@ export interface CreateEventInput {
   requireApproval?: boolean;
   hideScores?: boolean;
   playoffs?: PlayoffChoice;
+  /** Abre a página pública de inscrição. */
+  registration?: { maxTeams?: number | null } | null;
   /** Evento do calendário do RoboStage. Repetir devolve o mesmo evento. */
   robostageEventId?: string | null;
 }

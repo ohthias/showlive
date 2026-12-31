@@ -41,6 +41,8 @@ export async function duplicateEvent(db: Db, source: EventRow, owner: { userId: 
       // O template é da conta de quem criou; para outra pessoa a origem não existe.
       templateId: source.ownerId === owner.userId ? source.templateId : null,
       league: source.league,
+      // O lugar costuma se repetir; a data e o vínculo com o RoboStage, não.
+      location: source.location,
       theme: source.theme,
       timerDurationSec: source.timerDurationSec,
     })

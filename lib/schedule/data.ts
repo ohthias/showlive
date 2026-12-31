@@ -72,8 +72,10 @@ export async function loadSchedule(event: EventRow): Promise<ScheduleData | null
 export async function scheduleSuggestion(event: EventRow) {
   const db = await getDb();
   const src = await loadSources(db, event, []);
+  const timed = [...src.matches.map((m) => ({ at: m.at, min: DEFAULT_CONFIG.matchMin })), ...src.sessions.map((s) => ({ at: s.at, min: s.min }))].filter((x) => x.at !== null);
   return {
-    days: suggestDays([...src.matches.map((m) => ({ at: m.at, min: DEFAULT_CONFIG.matchMin })), ...src.sessions.map((s) => ({ at: s.at, min: s.min }))], DEFAULT_CONFIG.timezone),
+    // Nada com horário ainda: parte da data informada na criação do evento.
+    days: suggestDays(timed.length ? timed : [{ at: event.startsAt?.getTime() ?? null, min: DEFAULT_CONFIG.matchMin }], DEFAULT_CONFIG.timezone),
     matches: src.matches.filter((m) => m.at !== null).length,
     sessions: src.sessions.filter((s) => s.at !== null).length,
     venues: src.eventVenues.length,

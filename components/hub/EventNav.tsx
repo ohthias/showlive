@@ -1,5 +1,6 @@
 "use client";
 
+import { UserPlus } from "lucide-react";
 import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -14,6 +15,7 @@ const ITEMS = [
   { href: "/desafio", label: "Regras", icon: BookOpen, admin: false, only: "fll_fe" },
   { href: "/arenas", label: "Arenas e extras", icon: MapIcon, admin: true, only: "obr" },
   { href: "/equipes", label: "Equipes", icon: Users, admin: true },
+  { href: "/inscricoes", label: "Inscrições", icon: UserPlus, admin: true },
   { href: "/credenciamento", label: "Credenciamento", icon: UserCheck, admin: false },
   { href: "/cronograma", label: "Cronograma", icon: CalendarDays, admin: false },
   { href: "/pontuacoes", label: "Pontuações", icon: ClipboardList, admin: true, scoresEditor: true, not: "alliance" },
@@ -33,7 +35,7 @@ const ITEMS = [
  */
 const GROUPS: { label: string; hrefs: string[] }[] = [
   { label: "Evento", hrefs: [""] },
-  { label: "Preparar", hrefs: ["/desafio", "/arenas", "/equipes", "/cronograma", "/credenciamento"] },
+  { label: "Preparar", hrefs: ["/desafio", "/arenas", "/inscricoes", "/equipes", "/cronograma", "/credenciamento"] },
   { label: "Conduzir", hrefs: ["/pontuacoes", "/partidas", "/avaliacao"] },
   { label: "Mostrar", hrefs: ["/creator", "/premiacao", "/discursos"] },
   { label: "Gestão", hrefs: ["/resumo", "/acessos", "/configuracoes"] },

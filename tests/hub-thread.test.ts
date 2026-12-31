@@ -16,6 +16,9 @@ const facts = (over: Partial<HubFacts> = {}): HubFacts => ({
   judging: judgingFacts(0, [], [], 0),
   awards: { slides: 0, live: false },
   recapNotes: 0,
+  registration: { open: false, pending: 0, waitlist: 0 },
+  checkin: { arrived: 0, ready: 0 },
+  schedule: { exists: false, published: false },
   ...over,
 });
 
@@ -81,10 +84,21 @@ describe("fio da preparação", () => {
     const t = build({ status: "draft", rounds: 0 }, { mesas: 0, mesasTotal: 2, judging: judgingFacts(3, [], [], 0) });
     expect(turn(t)).toEqual(["live"]);
     for (const id of ["rounds", "mesas", "judging"]) expect(step(t, id).warn).toBe(true);
-    expect(step(t, "judging").detail).toBe("Falta: salas, cronograma.");
+    expect(step(t, "judging").detail).toBe("Falta: salas, horários.");
   });
-  it("apurador vê o fio sem botões", () => {
-    expect(build({ status: "draft" }, {}, { isAdmin: false, canEditScores: false }).steps.every((s) => !s.action)).toBe(true);
+  it("apurador só abre o que é de todo membro", () => {
+    const t = build({ status: "draft" }, {}, { isAdmin: false, canEditScores: false });
+    expect(t.steps.filter((s) => s.action).map((s) => s.id)).toEqual(["schedule", "checkin"]);
+  });
+  it("inscrição esperando leva às inscrições, sem travar o ir ao vivo", () => {
+    const t = build({ status: "draft" }, { registration: { open: true, pending: 2, waitlist: 0 } });
+    expect(step(t, "teams")).toMatchObject({ warn: true, action: { href: "/hub/e1/inscricoes" } });
+    expect(turn(t)).toEqual(["live"]);
+    expect(step(build({ status: "draft", teams: 0 }, { registration: { open: true, pending: 0, waitlist: 0 } }), "teams").action).toMatchObject({ label: "Ver inscrições" });
+  });
+  it("credenciamento só fecha com todas conferidas", () => {
+    expect(step(build({ status: "draft" }, { checkin: { arrived: 2, ready: 1 } }), "checkin").state).toBe("livre");
+    expect(step(build({ status: "draft" }, { checkin: { arrived: 2, ready: 2 } }), "checkin").state).toBe("feita");
   });
 });
 
