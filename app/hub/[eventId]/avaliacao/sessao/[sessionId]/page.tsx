@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { EvaluationForm } from "@/components/judging/EvaluationForm";
 import { loadHubEvent } from "@/lib/live/hub-data";
+import { hasRole } from "@/lib/auth/access";
 import { getJudge, judgeCanEdit, judgingSettings, loadSessionForJudging } from "@/lib/judging/judging";
 import { toFormProps } from "@/lib/judging/judging-view";
 
@@ -19,6 +20,7 @@ export default async function HubSessionPage({ params }: { params: Promise<{ eve
       canEdit={judgeCanEdit(judge, settings.locked)}
       backHref={`/hub/${event.id}/avaliacao`}
       judgeLabel={judge.label}
+      canReopen={hasRole(judge.role ?? null, "admin")}
     />
   );
 }

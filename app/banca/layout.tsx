@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { LogOut, NotebookPen } from "lucide-react";
 import { leaveBanca } from "@/app/actions/judging";
 import { Logo, Tag } from "@/components/ui/brand";
+import { HelpButton } from "@/components/help/HelpButton";
 import { getCodeJudge } from "@/lib/judging/judging";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ export default async function BancaLayout({ children }: { children: React.ReactN
             </p>
             {ctx.name && <p className="truncate text-xs text-base-content/55">{ctx.name}</p>}
           </div>
+          <HelpButton eventId={ctx.event.id} from="banca" />
           <form action={leaveBanca}>
             <button className="btn btn-ghost btn-sm" aria-label="Sair da sala">
               <LogOut size={16} /> Sair

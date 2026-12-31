@@ -1,3 +1,5 @@
+import type { HubFunctionPrefs } from "@/lib/hub/functions";
+
 /**
  * Preferências do usuário (por conta RoboStage). Viram os valores padrão de
  * cada evento novo e ajustam a mesa quando ele mesmo arbitra.
@@ -20,6 +22,8 @@ export interface UserPrefs {
   mesaKeepScreenOn: boolean;
   // Hub
   hubCompactLists: boolean;
+  /** Funções ligadas no painel, por cargo. Fora de DEFAULT_PREFS: tem ação própria (app/actions/hub.ts). */
+  hubFunctions?: HubFunctionPrefs;
 }
 
 export const DEFAULT_PREFS: UserPrefs = {

@@ -151,7 +151,9 @@ export async function loadSessionForJudging(eventId: string, sessionId: string) 
     db.select().from(rubricEvaluations).where(eq(rubricEvaluations.sessionId, sessionId)),
   ]);
   const room = roomRow[0] ?? null;
-  const applied = roomRubrics(allRubrics, room?.rubricIds);
+  // Também as que já têm ficha nesta sessão (podem ter vindo do link de voluntários).
+  const inRoom = new Set(roomRubrics(allRubrics, room?.rubricIds).map((r) => r.id));
+  const applied = allRubrics.filter((r) => inRoom.has(r.id) || evals.some((e) => e.rubricId === r.id));
   return { session: { ...session, startsAt: session.startsAt?.toISOString() ?? null }, room, rubrics: applied, evaluations: evals };
 }
 

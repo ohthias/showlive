@@ -53,7 +53,8 @@ export function ScheduleManager({
     const room = rooms.find((r) => r.id === roomId);
     return !room || !room.rubricIds.length ? rubrics.map((r) => r.id) : room.rubricIds;
   };
-  const scheduled = new Set(sessions.map((s) => s.teamId));
+  // Avaliada pelo link de voluntários, sem sala nem horário: ainda pode entrar no cronograma.
+  const scheduled = new Set(sessions.filter((s) => s.roomId || s.startsAt || s.status !== "in_progress").map((s) => s.teamId));
   const unscheduled = teams.filter((t) => !scheduled.has(t.id));
 
   const counts = {

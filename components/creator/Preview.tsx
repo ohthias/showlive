@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /** Página real (/hub/:id/previa) em tamanho real, reduzida para caber na caixa. */
-function Frame({ src, title, w, h, frameRef, className, children }: { src: string; title: string; w: number; h: number; frameRef: React.Ref<HTMLIFrameElement>; className: string; children?: React.ReactNode }) {
+export function Frame({ src, title, w, h, frameRef, className, children }: { src: string; title: string; w: number; h: number; frameRef: React.Ref<HTMLIFrameElement>; className: string; children?: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.3);
   useEffect(() => {

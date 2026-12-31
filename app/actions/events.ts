@@ -5,180 +5,40 @@ import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db/client";
 import {
-  accessCodes,
   activity,
-  challengeTemplates,
   eventMembers,
-  eventSettings,
   events,
   matches,
-  rounds,
   scores,
   teams,
-  userPreferences,
 } from "@/db/schema";
-import { blankChallenge, CHALLENGE_PRESETS, CHALLENGE_TYPES, sanitizeChallenge, type Challenge, type ChallengeType } from "@/lib/competition/challenge";
 import { clearLiveCodes, generateLiveCodes } from "@/lib/codes/code-lifecycle";
-import { mergePrefs } from "@/lib/auth/prefs";
-import { futureEditionChallenge } from "@/lib/competition/future-edition";
-import { defaultLeague, sanitizeLeague, type ObrLeague } from "@/lib/obr/obr";
 import { getIdentity, requireEventRole } from "@/lib/auth/access";
 import { cleanText, run, UserError } from "@/lib/auth/action";
 import { assignLiveCode } from "@/lib/codes/unique-code";
 import { nudge } from "@/lib/live/live-hub";
+import { createEventFor, CreateEventError } from "@/lib/events/create";
+import { EVENT_LIMITS, parseStartsAt, type CreateEventInput } from "@/lib/events/input";
+import { liveBlockers, rulesProblem } from "@/lib/hub/readiness";
 import { isSeason } from "@/lib/competition/seasons";
-import { THEME_PRESETS, themeForSeason } from "@/lib/live/themes";
-import { findAlliancePreset } from "@/lib/competition/alliance-presets";
-
-export interface CreateEventInput {
-  name: string;
-  format: "fll" | "fll_fe" | "obr" | "custom" | "alliance";
-  season?: string;
-  /**
-   * Desafio personalizado: modelo pronto (preset), template salvo, ou em branco por tipo.
-   * Alianças: modelo de alianças (alliance-preset) ou template salvo com alianças.
-   */
-  source?:
-    | { kind: "preset"; id: string }
-    | { kind: "template"; id: string }
-    | { kind: "blank"; type: ChallengeType }
-    | { kind: "alliance-preset"; id: string };
-  roundCount: number;
-}
 
 export async function createEvent(input: CreateEventInput) {
   return run(async () => {
     const { userId } = await auth();
     if (!userId) throw new UserError("Entre com sua conta RoboStage para criar eventos.");
     const me = await getIdentity();
-    const db = await getDb();
-    const [prefRow] = await db.select().from(userPreferences).where(eq(userPreferences.userId, userId)).limit(1);
-    const prefs = mergePrefs(prefRow?.prefs);
-
-    const name = cleanText(input.name, 80);
-    if (name.length < 3) throw new UserError("Dê um nome com pelo menos 3 letras.");
-    const roundCount = Math.min(8, Math.max(1, Math.round(Number(input.roundCount) || prefs.defaultRounds)));
-
-    let season = "custom";
-    let challenge: Challenge | null = null;
-    let templateId: string | null = null;
-    let league: ObrLeague | null = null;
-    let timerSec: number | null = null;
-    const format = (["fll", "fll_fe", "obr", "custom", "alliance"] as const).includes(input.format) ? input.format : "fll";
-
-    if (format === "fll_fe") {
-      season = "bioglow-fe";
-      challenge = futureEditionChallenge();
-    } else if (format === "obr") {
-      season = "obr-resgate";
-      league = defaultLeague();
-    } else if (format === "alliance") {
-      season = "alliance";
-      const src = input.source ?? { kind: "alliance-preset", id: "ftc" };
-      if (src.kind === "template") {
-        const [tpl] = await db
-          .select()
-          .from(challengeTemplates)
-          .where(and(eq(challengeTemplates.id, src.id), eq(challengeTemplates.ownerId, userId)))
-          .limit(1);
-        if (!tpl?.definition.alliance) throw new UserError("Template de alianças não encontrado.");
-        challenge = sanitizeChallenge(tpl.definition);
-        templateId = tpl.id;
-      } else {
-        const preset = findAlliancePreset(src.kind === "alliance-preset" ? src.id : "ftc");
-        if (!preset) throw new UserError("Modelo não encontrado.");
-        challenge = sanitizeChallenge(structuredClone(preset.challenge));
-        timerSec = preset.timerSec;
-      }
-    } else if (format === "custom") {
-      const src = input.source ?? { kind: "blank", type: "missions" as ChallengeType };
-      if (src.kind === "preset") {
-        const preset = CHALLENGE_PRESETS.find((p) => p.id === src.id);
-        if (!preset) throw new UserError("Modelo não encontrado.");
-        challenge = structuredClone(preset.challenge);
-      } else if (src.kind === "template") {
-        const [tpl] = await db
-          .select()
-          .from(challengeTemplates)
-          .where(and(eq(challengeTemplates.id, src.id), eq(challengeTemplates.ownerId, userId)))
-          .limit(1);
-        if (!tpl) throw new UserError("Template não encontrado.");
-        if (tpl.definition.alliance) throw new UserError("Este template é de alianças: escolha o formato Alianças.");
-        challenge = tpl.definition;
-        templateId = tpl.id;
-      } else if (src.kind === "blank") {
-        challenge = blankChallenge(src.type in CHALLENGE_TYPES ? src.type : "missions", name);
-      } else {
-        throw new UserError("Modelo não encontrado.");
-      }
-    } else {
-      season = input.season && isSeason(input.season) ? input.season : prefs.defaultSeason;
-      if (!isSeason(season)) throw new UserError("Escolha uma temporada.");
+    try {
+      const { id, format } = await createEventFor(await getDb(), { userId, email: me?.email, name: me?.name }, input);
+      revalidatePath("/hub");
+      return { id, format };
+    } catch (err) {
+      if (err instanceof CreateEventError) throw new UserError(err.message);
+      throw err;
     }
-
-    // "season" (ou tema desconhecido) = tema da temporada FLL / padrão RoboStage.
-    const preset = THEME_PRESETS.find((t) => t.id === prefs.defaultTheme);
-    const theme = format === "obr" && !preset ? themeForSeason("obr") : (preset?.theme ?? themeForSeason(season));
-
-    // Sem código: ele só é gerado quando o evento ficar ao vivo.
-    const [event] = await db
-      .insert(events)
-      .values({
-        code: null,
-        name,
-        ownerId: userId,
-        format,
-        season,
-        challenge,
-        templateId,
-        league,
-        theme,
-        // OBR: rodada de 5 minutos.
-        timerDurationSec: format === "obr" ? 300 : (timerSec ?? Math.min(3600, Math.max(10, prefs.defaultTimerSec))),
-      })
-      .returning({ id: events.id });
-
-    await Promise.all([
-      db.insert(eventSettings).values({
-        eventId: event.id,
-        // OBR: soma das 2 maiores notas (manual oficial).
-        rankingMode: format === "obr" ? "best2" : prefs.defaultRankingMode,
-        hideScoresUntilRoundEnds: prefs.defaultHideScores,
-        showTimer: prefs.defaultShowTimer,
-        celebrateScores: prefs.defaultCelebrate,
-      }),
-      // Alianças: sem rodadas — a classificação vem das partidas.
-      format === "alliance"
-        ? Promise.resolve()
-        : db.insert(rounds).values(
-        league
-          ? // OBR: uma rodada por arena.
-            league.arenas.map((a, i) => ({ eventId: event.id, name: `Rodada ${i + 1}`, position: i + 1, meta: { arenaId: a.id } }))
-          : Array.from({ length: roundCount }, (_, i) => ({ eventId: event.id, name: `Round ${i + 1}`, position: i + 1 })),
-      ),
-      db.insert(eventMembers).values({
-        eventId: event.id,
-        userId,
-        email: me?.email || `${userId}@clerk`,
-        name: me?.name ?? null,
-        role: "owner",
-      }),
-      db.insert(accessCodes).values(
-        Array.from({ length: Math.min(10, Math.max(1, prefs.defaultMesaCount)) }, (_, i) => ({
-          eventId: event.id,
-          label: `Mesa ${i + 1}`,
-          code: null,
-        })),
-      ),
-      db.insert(activity).values({ eventId: event.id, kind: "event_created", payload: { by: me?.name } }),
-    ]);
-
-    revalidatePath("/hub");
-    return { id: event.id, format };
   });
 }
 
-export async function updateEventBasics(eventId: string, input: { name: string; season: string }) {
+export async function updateEventBasics(eventId: string, input: { name: string; season: string; startsAt?: string | null; location?: string | null }) {
   return run(async () => {
     const { event } = await requireEventRole(eventId, "admin");
     const name = cleanText(input.name, 80);
@@ -191,7 +51,16 @@ export async function updateEventBasics(eventId: string, input: { name: string; 
       const [scored] = await db.select({ id: scores.id }).from(scores).where(eq(scores.eventId, eventId)).limit(1);
       if (scored) throw new UserError("Já existem notas lançadas. Zere as pontuações antes de trocar a temporada.");
     }
-    await db.update(events).set({ name, season: input.season }).where(eq(events.id, eventId));
+    const set: Partial<typeof events.$inferInsert> = { name, season: input.season };
+    if (input.location !== undefined) set.location = cleanText(input.location, EVENT_LIMITS.location) || null;
+    if (input.startsAt !== undefined) {
+      try {
+        set.startsAt = parseStartsAt(input.startsAt);
+      } catch (err) {
+        throw new UserError((err as Error).message);
+      }
+    }
+    await db.update(events).set(set).where(eq(events.id, eventId));
     nudge(eventId);
     revalidatePath(`/hub/${eventId}`, "layout");
     return null;
@@ -206,16 +75,9 @@ export async function setEventStatus(eventId: string, status: "draft" | "live" |
     const db = await getDb();
     if (status === "live") {
       const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(teams).where(eq(teams.eventId, eventId));
-      if (!n) throw new UserError("Cadastre pelo menos uma equipe antes de colocar o evento ao vivo.");
-      if (event.format === "custom" && !event.challenge) throw new UserError("Monte o desafio antes de ir ao vivo.");
-      if (event.format === "alliance" && !event.challenge?.alliance) throw new UserError("Monte a súmula das alianças antes de ir ao vivo.");
-      if (event.format === "obr") {
-        try {
-          sanitizeLeague(event.league);
-        } catch (err) {
-          throw new UserError(`Revise as arenas: ${(err as Error).message}`);
-        }
-      }
+      // A mesma regra que o fio da preparação mostra (lib/hub/readiness.ts).
+      const [blocker] = liveBlockers(n, rulesProblem(event));
+      if (blocker) throw new UserError(blocker.message);
     }
     await db.update(events).set({ status }).where(eq(events.id, eventId));
     // Códigos: nascem na ativação e morrem quando o evento sai do ar.

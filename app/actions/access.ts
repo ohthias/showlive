@@ -1,5 +1,6 @@
 "use server";
 
+import { leave } from "@/lib/ops/store";
 import { clerkClient } from "@clerk/nextjs/server";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -10,7 +11,7 @@ import { requireEventRole } from "@/lib/auth/access";
 import { cleanText, run, UserError } from "@/lib/auth/action";
 import { normalizeCode } from "@/lib/codes/codes";
 import { ownsEmail } from "@/lib/auth/verified-email";
-import { clearRefereeSession, writeRefereeSession } from "@/lib/auth/referee";
+import { clearRefereeSession, readRefereeSession, writeRefereeSession } from "@/lib/auth/referee";
 import { codeAttemptBlocked, recordCodeFailure } from "@/lib/codes/code-attempts";
 import { assignLiveCode, releaseLiveCode, resolveCode } from "@/lib/codes/unique-code";
 
@@ -267,6 +268,9 @@ export async function joinMesa(raw: string, rawName: string, expectedRef?: strin
 }
 
 export async function leaveMesa() {
+  const session = await readRefereeSession();
+  // Quem saiu deixa de aparecer como disponível na Central, sem esperar o sinal expirar.
+  if (session) await leave(await getDb(), session.eventId, `code:${session.codeId}`).catch(() => undefined);
   await clearRefereeSession();
   redirect("/entrar");
 }

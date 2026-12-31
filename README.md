@@ -128,6 +128,246 @@ mesma parte antes, o servidor recusa em vez de apagar o trabalho dela
 Não há migração: cenas, transições e rodízio ficam em `event_settings.scenes`;
 o celular, em `events.theme.mobile`. O que falta recebe um padrão na leitura.
 
+## Premiação
+
+`/hub/:id/premiacao` (só admins) monta a cerimônia de entrega dos prêmios e a
+conduz ao vivo. Segue o modelo do [Slidev](https://sli.dev): slides com layout,
+cliques, transição e notas do apresentador. O Slidev em si é um app Vue
+compilado por apresentação, então aqui o motor é próprio
+(`components/awards/AwardsStage.tsx`) e a cerimônia pode ser **exportada** em
+`.md` para abrir lá (`lib/awards/slidev.ts`).
+
+- **Montar:** escolhe os prêmios (rubricas, desafios extras, partida,
+  classificação geral), a ordem de entrega e um modelo de cerimônia. As
+  vencedoras vêm dos resultados e podem ser trocadas; se o resultado mudar
+  depois, o slide avisa.
+- **Prêmios:** 5 layouts (Holofote, Pódio, Envelope, Painel, Cartaz), 4 tipos de
+  suspense (tambores, contagem, sorteio de nomes, nenhum), finalistas, empates e
+  prêmio individual com nome digitado. Revela do 3º ao 1º.
+- **Slides de texto:** capa, abertura de bloco, frase, texto, duas colunas,
+  imagem, citação, mural das equipes, contagem regressiva e encerramento.
+- **Apresentar** (`/premiacao/apresentar`): próximo passo, vencedoras, notas e
+  tempo. Teclado, passador de slides ou celular. **Ensaio** não mostra nada ao
+  público; **Colocar no telão** assume todas as telas abertas em `/e/CODIGO`
+  (exige evento ao vivo).
+- **Janela de projeção** (`/premiacao/tela`): segunda tela do mesmo computador,
+  por `BroadcastChannel`. Depois de aberta, segue os cliques mesmo sem internet.
+
+**Sigilo:** a cerimônia fica em `event_awards`, fora de `event_settings`. O
+telão só recebe o recorte do passo atual (`awardsView`); o nome da vencedora
+sai do servidor no clique da revelação, nunca antes. Ao mexer nisso, mantenha
+`tests/awards.test.ts` passando.
+
+### Modelos das temporadas da FIRST
+
+Na montagem, seis modelos trazem cenário, cores, frases e a lista de prêmios
+oficiais do programa: **BIOGLOW**, **UNEARTHED** e **SUBMERGED** (FLL
+Challenge), **BIOBUZZ** e **DECODE** (FTC) e **REBUILT** (FRC). O modelo da
+temporada do evento já vem marcado. As cores e o cenário também ficam em
+"Padrão da cerimônia → Cores e cenário", sem remontar os slides.
+
+- Dados e textos: `lib/awards/seasons.ts`. Temporada nova = um item em
+  `SEASON_LOOKS`, outro em `SEASON_MODELS`, o rótulo em `PALETTES`
+  (`lib/awards/awards.ts`) e um desenho em `components/awards/Scenery.tsx`.
+- Na FLL, Core Values, Projeto, Design, Desempenho e Champion's se preenchem
+  com os resultados. Na FTC, o Think usa a rubrica de portfólio e o Inspire, a
+  classificação geral, se existirem. Os demais são escolhidos à mão.
+- Os cenários são desenhos próprios. Logos oficiais não são redesenhados: use o
+  arquivo da FIRST num slide de imagem.
+
+## Cronograma
+
+`/hub/:id/cronograma` planeja, publica e acompanha a programação do evento. A
+página pública fica em `/programacao/LINK` e funciona com o evento em
+preparação.
+
+- **Dias:** cada um com data, identificação, abertura, início das atividades e
+  encerramento. Podem ser seguidos ou não. Trocar a data ou a ordem de um dia
+  leva a programação, as partidas e as avaliações dele junto.
+- **Atividades, pausas e blocos:** pausas (almoço, cerimônias, premiação,
+  manutenção…) reservam o horário do evento todo ou só de alguns espaços e
+  categorias, e podem se repetir em vários dias como série. Blocos agrupam
+  (etapa, sessão, período) em até 3 níveis.
+- **Sem cadastro repetido:** partidas de alianças e sessões de avaliação
+  aparecem sozinhas e continuam nas próprias tabelas; arrastar aqui muda o
+  horário lá. Mesas, arenas da OBR, campos e salas já vêm como locais.
+- **Conferência:** local ocupado, equipe em dois lugares, atividade durante
+  pausa e fora do funcionamento **impedem** salvar sem justificativa.
+  Responsável duplicado, intervalo curto, fora do bloco e falta de horário só
+  avisam. Exceções ficam registradas com motivo e autor.
+- **Visualizações:** ao vivo, lista, linha do tempo (arrastar ou Alt + setas),
+  calendário e agenda por local ou equipe.
+- **Por equipe:** a lista agrupa por equipe (inclusive as sem compromisso), a
+  linha do tempo troca a equipe ao arrastar entre faixas, a página pública tem
+  "Por equipe" e a impressão gera uma folha para cada uma.
+- **Andamento:** pelo relógio ou manual (Ajustes → Regras). O atraso pode
+  empurrar as próximas do mesmo local ou o dia todo e avisar no telão.
+- **Publicação:** link próprio, atualização a cada mudança ou só ao publicar,
+  visibilidade por cronograma e por atividade, `.ics`, impressão/PDF e a faixa
+  "agora / a seguir" no telão.
+
+**Para quem mexe no código:** as regras são funções puras em `lib/schedule/`
+(`ops.ts` edita, `conflicts.ts` confere, `public.ts` decide o que sai do hub).
+`store.ts` grava tudo numa instrução SQL só, que confere `event_schedule.version`:
+se alguém gravou antes, `mutate.ts` relê e aplica de novo. Horários são minutos
+dentro de um dia (`day_id` + `start_min`), no fuso do evento. Ao mudar o que é
+público, mantenha `tests/schedule.test.ts` passando.
+
+Migração: `drizzle/0012_schedule.sql`.
+
+## Discursos
+
+`/hub/:id/discursos` (só admins) escreve os discursos do evento, gerais ou de
+um prêmio, para imprimir em A5 ou abrir por link.
+
+- **Modelos:** abertura, orientações, agradecimentos, encerramento e um texto
+  por prêmio da FLL, da FTC, do pódio e das rubricas e desafios extras do
+  evento, em tom animado ou formal (`lib/speeches/templates.ts`).
+- **Texto:** variáveis (`{evento}`, `{equipes}`, `{premio}`, `{vencedora}`…),
+  `**negrito**` e orientações de cena entre colchetes. Mostra o tempo de fala.
+- **Impressão:** A5 com arte no verso (seis desenhos próprios nas cores do
+  evento, ou uma imagem por link), uma por folha ou duas por A4 para cortar. O
+  texto longo continua em outra folha.
+- **Link** (`/discurso/LINK`): um por discurso e um com todos os liberados.
+  Abre sem conta, com letra ajustável, tela acesa e rolagem no ritmo da fala.
+  Desativar troca o endereço.
+
+**Sigilo:** a vencedora só sai do hub com "Mostrar a vencedora" ligado. Sem
+isso, `readySpeech` a troca por "leia o nome no envelope", mesmo se o nome foi
+digitado no meio do texto. Ao mexer nisso, mantenha `tests/speeches.test.ts`
+passando.
+
+Migração: `drizzle/0013_speeches.sql`.
+
+## Duplicar, credenciar e atender
+
+- **Duplicar evento** (botão em cada evento de `/hub`, para dono e admins): cria
+  outro em preparação com o mesmo formato, desafio ou arenas, rodadas, mesas,
+  visual e configurações. Equipes, rubricas e salas, e acessos são opcionais.
+  Resultados, partidas, horários e códigos nunca vão (`lib/events/duplicate.ts`).
+- **Credenciamento** (`/hub/:id/credenciamento`): chegada das equipes, itens
+  conferidos (editáveis), número de pessoas e observação. O link
+  `/credenciamento/LINK` abre para voluntários sem conta; desativar troca o
+  endereço.
+- **Chamados** (`/hub/:id/chamados`): o botão **Ajuda** da mesa e da sala de
+  avaliação abre um pedido; a organização vê o aviso em qualquer página do
+  evento no hub, assume e resolve. Um pedido ativo por mesa ou sala. Só com o
+  evento ao vivo, e nunca aparece no telão.
+
+Migração: `drizzle/0014_event_tools.sql`.
+
+## Rubricas para voluntários
+
+Em **Avaliação › Rubricas**, cada rubrica tem o botão **Abrir para voluntários**:
+o link `/rubrica/LINK` abre sem conta, lista as equipes que faltam e mostra a
+ficha. Funciona em preparação e ao vivo; desativar troca o endereço.
+
+- **Uma resposta por equipe em cada rubrica**, venha do link, da sala ou do hub.
+  O índice `rubric_evaluations_one_answer` garante isso no banco.
+- Ficha enviada fica fechada para todos. Um admin usa **Reabrir** (em Rubricas ›
+  Respostas, na ficha ou no retorno da equipe) e ela volta como rascunho, com o
+  que já estava preenchido.
+- Equipe sem sessão ganha uma sem sala nem horário, que o **Gerar cronograma**
+  aproveita (`lib/judging/sheets.ts`).
+
+Migração: `drizzle/0015_rubric_links.sql`.
+
+## Inscrição de equipes
+
+`/inscricao/LINK` recebe inscrições sem conta, com o evento em preparação. Em
+`/hub/:id/inscricoes` (admins) ficam o link, as vagas, o prazo, o texto da
+página e os pedidos.
+
+- Pedido: para conferir → confirmada, lista de espera ou recusada. Confirmar cria
+  a equipe na mesma instrução SQL.
+- A última vaga não é disputada: `showlive_register_team` (migração 0018) trava a
+  linha do evento e decide em fila.
+- A equipe acompanha em `/inscricao/LINK/TOKEN`. O ShowLive não envia e-mail.
+- **Contatos** ficam em `team_registrations`, só para admins, e nunca entram no
+  snapshot. O dono pode apagá-los.
+
+**Formulário personalizado:** em Inscrições › Formulário, a organização liga,
+desliga ou torna obrigatórios os campos comuns e cria até 20 perguntas (texto,
+número, data, sim ou não, opções, declaração e lista de participantes). Tudo em
+`lib/registration/form.ts`, puro, usado pela tela e pelo servidor. Cada resposta
+guarda a pergunta junto, então mudar o formulário não muda o que já foi enviado.
+
+## Conduta
+
+`/hub/:id/conduta` (admins): código de conduta com modelo, aceite obrigatório na
+inscrição e versão (mudar o texto sobe a versão). As ocorrências ficam só para
+admins, não mexem em nota e nunca entram no snapshot.
+
+## Página do evento
+
+`/evento/LINK`, montada em `/hub/:id/pagina`. O mesmo endereço serve para o
+convite, o dia e o resultado. `loadPublicEvent` (`lib/page/store.ts`) é a única
+porta: só devolve o que está ligado. O resultado vem do snapshot **público**, só
+com o evento encerrado, e começa desligado por causa da premiação.
+
+Migração: `drizzle/0019_event_page.sql`.
+
+Blocos em ordem escolhida pela organização: horários por equipe, resultado, sobre, bom saber, planta, fotos, dúvidas, equipes e conduta. Avisos e chamadas se atualizam sozinhos (`GET /api/evento/:slug`, a cada 20 s). O editor mostra a prévia do rascunho num iframe (`/pagina/previa`). Vencedoras e resultado só saem do servidor com o evento encerrado e a seção ligada.
+
+## Operação ao vivo
+
+Migração: `drizzle/0020_operations.sql`. Regras puras em `lib/ops/`, com testes em `tests/operations.test.ts`.
+
+- **Central** (`/hub/ID/central`): locais, atrasos, mesas com a tela aberta, chamados e envios para decidir, relidos a cada 10 s (`GET /api/central/:id`, só membros). O atraso de um local é medido pelo primeiro horário vencido sem resultado, ou pelo último resultado que invadiu o horário seguinte. Vencidos há mais de 1h30 saem da conta e viram um aviso só.
+- **Fila** (`/fila`): partidas, sessões e atividades com equipes. Sem agenda, usa quem falta na rodada atual. Aponta ausentes (só se o credenciamento estiver em uso), conflito de horário e quem chamar. Chamada vale para `team_calls`; o público vê as sem resposta por até 20 min na página do evento.
+- **Assistente** (`/assistente`): regras em `lib/ops/insights.ts`, sem modelo de linguagem. Cada sugestão mostra a conta e o efeito antes; aplicar passa por `editSchedule`, com a mesma conferência de conflitos. Operações novas do cronograma: `swap` e `venue`.
+- **Planta** (`/planta`): vista de cima em SVG, até 5 andares e 200 peças. Área livre por pontos, à mão livre ou puxando os vértices de qualquer peça (`points` relativos à caixa, passo de meia célula; geometria pura em `lib/venue/shape.ts`). Desenhos em `components/venue/art.tsx`, cores em `app/map.css`: nada estica, o espaço maior repete o módulo. Cada formato tem a própria arena (`ARENA_ART`). Pública só com a chave ligada **e** a página do evento no ar.
+- **Presença**: mesas e salas avisam a cada 30 s (`POST /api/presenca/:id`). Fora do ar depois de 90 s.
+
+### Sem internet
+
+Funciona na mesa (as duas) e no credenciamento. O telão, o hub, a sala de avaliação e o cronômetro precisam de conexão.
+
+- `public/sw.js` guarda a página da mesa e do credenciamento por link para abrir sem rede. Só em produção.
+- Nota nova sem resposta em 12 s vai para o `localStorage` (`lib/offline/outbox.ts`) e sai por `POST /api/sincronizar/:id`. É rota, não Server Action, porque o aparelho pode estar com uma versão anterior do site.
+- O servidor recalcula tudo e o id do envio evita repetição. Se outra nota chegou antes, o envio vira conflito em `offline_ops` e a organização escolhe na Central. Nada é sobrescrito nem descartado sozinho.
+- Correção de nota já enviada precisa de conexão. Sair da mesa apaga a cópia guardada.
+
+## Prêmios
+
+`/hub/ID/premiacao/premios`, só admins. Cada prêmio tem quem classifica (rubrica, partida, geral ou júri), regras de elegibilidade, indicações e decisão. `lib/prizes/prizes.ts` pula as inelegíveis e nunca desempata. Decidir fora da regra exige justificativa; mudar a regra reabre a decisão. "Levar para a cerimônia" cria ou atualiza slides com `source: prize:<id>`, sem ir ao telão.
+
+## Hub: fio, funções e criação
+
+O Hub responde "o que precisa de mim agora?" com o modelo da Bancada do RoboStage.
+
+- **O fio** (`lib/hub/thread.ts`, puro) muda com a fase: o que falta para ir ao
+  vivo, o ciclo "Agora" e o fechamento. Só uma etapa fica na vez. O que impede
+  ir ao vivo é uma regra só (`lib/hub/readiness.ts`), usada pelo fio e por
+  `setEventStatus`.
+- **Funções** (`lib/hub/functions.ts`): Conduzir, Apurar, Transmitir e Avaliar
+  ligam e desligam blocos do painel. Ficam em `user_preferences.prefs`, por
+  cargo, e **não mudam permissão**.
+- **Blocos** (`components/hub/blocks/`): leem o mesmo snapshot ao vivo. Só
+  Avaliação busca à parte, porque nunca entra no snapshot.
+- **Criação** (`lib/events/create.ts`): formato, data, local, equipes, mesas,
+  visual, rubricas, salas, aprovação e mata-mata. O Hub e a API usam a mesma
+  função.
+- **API** `GET` e `POST /api/v1/events`: chamada pelo servidor do RoboStage com o
+  token do Clerk em `Authorization: Bearer`. Contrato em `lib/api/events.ts`.
+
+Migração: `drizzle/0017_event_details.sql`.
+
+## Resumo pós-evento
+
+`/hub/:id/resumo` (admins) mostra um ponto alto e um baixo de cada quesito:
+arena, ritmo, arbitragem, rubricas, cronograma, credenciamento e chamados. Abaixo
+vêm os detalhes, o gráfico de resultados por meia hora e as anotações da
+organização, com o que melhorar no próximo evento. Dá para copiar como texto ou
+imprimir em PDF. Antes de encerrar, o resumo aparece como parcial.
+
+- Tudo sai do que já está gravado (`lib/recap`). Quesito sem registro aparece
+  como sem dados, nunca como ponto baixo.
+- Cronograma, credenciamento e chamados são opcionais: sem as tabelas deles, o
+  resumo segue com o resto.
+
+Migração: `drizzle/0016_recap_notes.sql`.
+
 ## Estilo do telão
 
 Em **Creator → Visual**, com prévia ao vivo do rascunho (a prévia muda

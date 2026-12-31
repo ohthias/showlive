@@ -78,6 +78,76 @@
       "when": 1794865792401,
       "tag": "0010_scenes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797948000000,
+      "tag": "0011_awards",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797980400000,
+      "tag": "0012_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797984000000,
+      "tag": "0013_speeches",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797986000000,
+      "tag": "0014_event_tools",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797990000000,
+      "tag": "0015_rubric_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797996000000,
+      "tag": "0016_recap_notes",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798640000000,
+      "tag": "0017_event_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798650000000,
+      "tag": "0018_registrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798660000000,
+      "tag": "0019_event_page",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798670000000,
+      "tag": "0020_operations",
+      "breakpoints": true
     }
   ]
 }

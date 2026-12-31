@@ -1,26 +1,44 @@
 import { sql } from "drizzle-orm";
 import type { Challenge } from "@/lib/competition/challenge-types";
+import type { ConductAction, ConductKind } from "@/lib/conduct/conduct";
+import type { MapConfig } from "@/lib/venue/map";
+import type { PrizeConfig, PrizeWinner } from "@/lib/prizes/prizes";
+import type { VenueState } from "@/lib/ops/types";
+import type { OfflinePayload } from "@/lib/offline/types";
+import type { PageConfig } from "@/lib/page/page";
+import type { Answer, FormConfig } from "@/lib/registration/form";
+import type { RegistrationStatus } from "@/lib/registration/registration";
 import type { UserPrefs } from "@/lib/auth/prefs";
 import type { ObrLeague, RoundMeta } from "@/lib/obr/obr-types";
 import type { AllianceSlot, MatchResult } from "@/lib/competition/alliance-types";
 import type { CameraSettings, ScreenMessage } from "@/lib/live/screen";
 import type { ScenesState } from "@/lib/live/scenes";
 import type { MobileConfig } from "@/lib/live/mobile";
+import type { AwardsCursor, AwardsDeck } from "@/lib/awards/awards";
+import type { BreakScope, ItemType, Kind, LogChanges, Person, ScheduleConfig, StoredStatus } from "@/lib/schedule/types";
+import type { PublicSchedule } from "@/lib/schedule/public";
+import type { SpeechKind, SpeechPrint } from "@/lib/speeches/speech";
+import type { CheckinStep } from "@/lib/checkin/checkin";
+import type { HelpKind, HelpStatus } from "@/lib/help/help";
 import type { EvaluationComments, EvaluationFeedback, EvaluationScores, RubricDefinition } from "@/lib/judging/rubric-types";
 import {
   bigint,
   bigserial,
   boolean,
+  check,
   doublePrecision,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -103,6 +121,11 @@ export const events = pgTable(
     /** Configuração da liga OBR Resgate: as 3 arenas e os desafios extras. */
     league: jsonb("league").$type<ObrLeague>(),
     status: eventStatusEnum("status").notNull().default("draft"),
+    /** Quando e onde. Opcionais: sem data, o Hub só não sabe dizer "é amanhã". */
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    location: text("location"),
+    /** Evento do calendário do RoboStage que deu origem a este (lib/api/events.ts). */
+    robostageEventId: text("robostage_event_id"),
     theme: jsonb("theme").$type<EventTheme>().notNull(),
 
     // Cronômetro compartilhado. Ninguém "conta" o tempo no servidor: cada
@@ -118,6 +141,8 @@ export const events = pgTable(
   (t) => [
     unique("events_code_unique").on(t.code),
     index("events_owner_idx").on(t.ownerId),
+    // Criar de novo a partir do mesmo evento do calendário não duplica.
+    uniqueIndex("events_owner_robostage_unique").on(t.ownerId, t.robostageEventId).where(sql`${t.robostageEventId} is not null`),
   ],
 );
 
@@ -505,9 +530,12 @@ export const rubricEvaluations = pgTable(
     /** id Clerk, ou "room:<id>" quando veio de um código de sala. */
     submittedBy: text("submitted_by").notNull(),
     submittedByLabel: text("submitted_by_label").notNull(),
+    /** Ficha enviada e fechada: no máximo uma por equipe e rubrica. Reabrir tira a marca. */
+    sealed: boolean("sealed").notNull().default(false),
     ...timestamps,
   },
   (t) => [
+    uniqueIndex("rubric_evaluations_one_answer").on(t.teamId, t.rubricId).where(sql`${t.sealed}`),
     // Uma ficha por rubrica em cada sessão: dois avaliadores na mesma sala
     // editam a mesma ficha em vez de duplicar.
     unique("rubric_evaluations_session_rubric_unique").on(t.sessionId, t.rubricId),
@@ -555,3 +583,484 @@ export const liveCodes = pgTable(
 );
 
 export type LiveCodeRow = typeof liveCodes.$inferSelect;
+
+/* ------------------------------------------- cerimônia de premiação */
+
+/**
+ * Fica fora de event_settings de propósito: `deck` tem as vencedoras, e
+ * event_settings é lido para montar o que o público recebe. O telão só vê o
+ * recorte do passo atual (lib/awards/awards.ts → awardsView).
+ */
+export const eventAwards = pgTable("event_awards", {
+  eventId: uuid("event_id")
+    .primaryKey()
+    .references(() => events.id, { onDelete: "cascade" }),
+  deck: jsonb("deck").$type<AwardsDeck>().notNull(),
+  /** Slide e passo no telão. null = cerimônia fora do ar. */
+  live: jsonb("live").$type<AwardsCursor>(),
+  /** Sobe a cada gravação do deck: detecta duas pessoas editando juntas. */
+  version: integer("version").notNull().default(1),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/* --------------------------------------------------------- cronograma */
+
+/**
+ * Cronograma do evento. `config` guarda dias, cronogramas, locais próprios e
+ * exceções justificadas (lib/schedule/types.ts). `version` é a trava da edição
+ * simultânea: toda gravação confere e sobe este número na mesma instrução SQL
+ * (lib/schedule/store.ts). Um gatilho aqui sobe events.revision.
+ */
+export const eventSchedule = pgTable(
+  "event_schedule",
+  {
+    eventId: uuid("event_id")
+      .primaryKey()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Endereço público: /programacao/SLUG. Vale com o evento fora do ar. */
+    slug: text("slug").notNull(),
+    published: boolean("published").notNull().default(false),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    /** true = o público acompanha cada mudança; false = vê a última versão publicada. */
+    liveUpdates: boolean("live_updates").notNull().default(true),
+    publishedView: jsonb("published_view").$type<PublicSchedule>(),
+    /** Faixa "agora / a seguir" no telão. */
+    showOnScreen: boolean("show_on_screen").notNull().default(false),
+    config: jsonb("config").$type<ScheduleConfig>().notNull(),
+    version: integer("version").notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [unique("event_schedule_slug_unique").on(t.slug)],
+);
+
+/** Atividades, pausas e blocos. Partidas e sessões ficam nas próprias tabelas. */
+export const scheduleItems = pgTable(
+  "schedule_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Ids dentro de event_schedule.config (tracks e days). */
+    trackId: text("track_id").notNull(),
+    dayId: text("day_id"),
+    type: text("type").$type<ItemType>().notNull(),
+    kind: text("kind").$type<Kind>().notNull(),
+    parentId: uuid("parent_id").references((): AnyPgColumn => scheduleItems.id, { onDelete: "set null" }),
+    seriesId: uuid("series_id"),
+    title: text("title").notNull(),
+    description: text("description"),
+    /** Observação interna: nunca sai do hub. */
+    notes: text("notes"),
+    /** Minutos desde a meia-noite, no fuso do evento. */
+    startMin: integer("start_min"),
+    endMin: integer("end_min"),
+    venues: jsonb("venues").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    category: text("category"),
+    teamIds: jsonb("team_ids").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    people: jsonb("people").$type<Person[]>().notNull().default(sql`'[]'::jsonb`),
+    scope: jsonb("scope").$type<BreakScope>(),
+    roundId: uuid("round_id").references(() => rounds.id, { onDelete: "set null" }),
+    status: text("status").$type<StoredStatus>().notNull().default("scheduled"),
+    statusNote: text("status_note"),
+    delayMin: integer("delay_min").notNull().default(0),
+    public: boolean("public").notNull().default(true),
+    version: integer("version").notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [
+    index("schedule_items_event_idx").on(t.eventId, t.dayId, t.startMin),
+    index("schedule_items_parent_idx").on(t.parentId),
+    check("schedule_items_time_check", sql`(${t.startMin} IS NULL AND ${t.endMin} IS NULL) OR (${t.startMin} >= 0 AND ${t.endMin} <= 1440 AND ${t.endMin} > ${t.startMin})`),
+  ],
+);
+
+/** Histórico de alterações do cronograma. */
+export const scheduleLog = pgTable(
+  "schedule_log",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Id da atividade, "match:<id>" ou "session:<id>". Sem chave: sobrevive à exclusão. */
+    itemId: text("item_id"),
+    action: text("action").notNull(),
+    title: text("title").notNull(),
+    changes: jsonb("changes").$type<LogChanges>().notNull(),
+    reason: text("reason"),
+    by: text("by").notNull(),
+    byLabel: text("by_label").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("schedule_log_event_idx").on(t.eventId, t.id)],
+);
+
+export type EventScheduleRow = typeof eventSchedule.$inferSelect;
+export type ScheduleItemRow = typeof scheduleItems.$inferSelect;
+
+/* ---------------------------------------------------------- discursos */
+
+/** Impressão e o link com todos os discursos liberados do evento. */
+export const eventSpeechSettings = pgTable(
+  "event_speech_settings",
+  {
+    eventId: uuid("event_id")
+      .primaryKey()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** /discurso/SLUG: abre a lista de todos os discursos do evento. */
+    slug: text("slug").notNull(),
+    shared: boolean("shared").notNull().default(false),
+    print: jsonb("print").$type<Partial<SpeechPrint>>().notNull().default(sql`'{}'::jsonb`),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("event_speech_settings_slug_unique").on(t.slug)],
+);
+
+/**
+ * Discursos. `winner` é sigiloso: só sai do hub com `reveal` ligado
+ * (lib/speeches/speech.ts → readySpeech). Sem gatilho de revisão: nada daqui
+ * chega ao telão.
+ */
+export const speeches = pgTable(
+  "speeches",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
+    kind: text("kind").$type<SpeechKind>().notNull(),
+    title: text("title").notNull(),
+    award: text("award").notNull().default(""),
+    speaker: text("speaker").notNull().default(""),
+    winner: text("winner").notNull().default(""),
+    reveal: boolean("reveal").notNull().default(false),
+    tip: text("tip").notNull().default(""),
+    body: text("body").notNull().default(""),
+    /** /discurso/SLUG: link só deste discurso. */
+    slug: text("slug").notNull(),
+    shared: boolean("shared").notNull().default(false),
+    version: integer("version").notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [unique("speeches_slug_unique").on(t.slug), index("speeches_event_idx").on(t.eventId, t.position)],
+);
+
+export type SpeechRow = typeof speeches.$inferSelect;
+
+/* ------------------------------------------- credenciamento e chamados */
+
+/** Itens conferidos na chegada e o link para voluntários. */
+export const eventCheckin = pgTable(
+  "event_checkin",
+  {
+    eventId: uuid("event_id")
+      .primaryKey()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** /credenciamento/SLUG, sem conta, enquanto `shared`. */
+    slug: text("slug").notNull(),
+    shared: boolean("shared").notNull().default(false),
+    steps: jsonb("steps").$type<CheckinStep[]>().notNull(),
+  },
+  (t) => [unique("event_checkin_slug_unique").on(t.slug)],
+);
+
+/** Chegada de cada equipe. Sem linha = ainda não chegou. */
+export const teamCheckins = pgTable(
+  "team_checkins",
+  {
+    teamId: uuid("team_id")
+      .primaryKey()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    arrivedAt: timestamp("arrived_at", { withTimezone: true }),
+    people: integer("people"),
+    /** Itens conferidos: { id do item: true }. */
+    done: jsonb("done").$type<Record<string, boolean>>().notNull().default(sql`'{}'::jsonb`),
+    note: text("note").notNull().default(""),
+    byLabel: text("by_label").notNull().default(""),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("team_checkins_event_idx").on(t.eventId)],
+);
+
+/** Pedidos de ajuda das mesas e salas. Nada daqui chega ao telão. */
+export const helpCalls = pgTable(
+  "help_calls",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** "code:<id>", "room:<id>" ou id Clerk: quem pediu. */
+    callerId: text("caller_id").notNull(),
+    callerLabel: text("caller_label").notNull(),
+    kind: text("kind").$type<HelpKind>().notNull(),
+    note: text("note").notNull().default(""),
+    status: text("status").$type<HelpStatus>().notNull().default("open"),
+    takenByLabel: text("taken_by_label"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    takenAt: timestamp("taken_at", { withTimezone: true }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+  },
+  (t) => [
+    // Um pedido aberto por mesa ou sala: tocar duas vezes não duplica a fila.
+    uniqueIndex("help_calls_one_active").on(t.eventId, t.callerId).where(sql`${t.status} IN ('open', 'taken')`),
+    index("help_calls_event_idx").on(t.eventId, t.createdAt),
+  ],
+);
+
+/* ------------------------------------------- rubricas para voluntários */
+
+/** Link que abre uma rubrica para voluntários, sem conta. Ver lib/judging/sheets.ts. */
+export const rubricLinks = pgTable("rubric_links", {
+  rubricId: uuid("rubric_id")
+    .primaryKey()
+    .references(() => rubrics.id, { onDelete: "cascade" }),
+  slug: text("slug").notNull().unique(),
+  shared: boolean("shared").notNull().default(false),
+});
+
+/* --------------------------------------------------- resumo pós-evento */
+
+/** Anotações da organização no resumo. O resto dele é calculado (lib/recap). */
+export const recapNotes = pgTable(
+  "recap_notes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Quesito e tipo: ver AREAS e NOTE_KINDS em lib/recap/recap.ts. */
+    area: text("area").notNull(),
+    kind: text("kind").notNull(),
+    text: text("text").notNull(),
+    byLabel: text("by_label").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("recap_notes_event_idx").on(t.eventId, t.createdAt)],
+);
+
+/* ------------------------------------------- inscrição de equipes */
+
+/** Página pública de inscrição (/inscricao/SLUG). Fechar não troca o endereço. */
+export const eventRegistration = pgTable("event_registration", {
+  eventId: uuid("event_id")
+    .primaryKey()
+    .references(() => events.id, { onDelete: "cascade" }),
+  slug: text("slug").notNull().unique(),
+  open: boolean("open").notNull().default(false),
+  autoApprove: boolean("auto_approve").notNull().default(false),
+  /** Vagas do evento, contando as equipes já cadastradas. null = só o limite do ShowLive. */
+  maxTeams: integer("max_teams"),
+  closesAt: timestamp("closes_at", { withTimezone: true }),
+  info: text("info").notNull().default(""),
+  rulesUrl: text("rules_url"),
+  contact: text("contact").notNull().default(""),
+  /** Perguntas da organização (lib/registration/form.ts). null = formulário padrão. */
+  form: jsonb("form").$type<FormConfig>(),
+});
+
+/**
+ * Pedidos de inscrição, com o contato do responsável. Só admins leem: nada
+ * daqui vai ao snapshot. Gravados por showlive_register_team (migração 0018).
+ */
+export const teamRegistrations = pgTable(
+  "team_registrations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Endereço secreto em que a equipe acompanha o pedido. */
+    token: text("token").notNull().unique(),
+    name: text("name").notNull(),
+    number: text("number"),
+    organization: text("organization"),
+    contactName: text("contact_name").notNull(),
+    contactEmail: text("contact_email").notNull(),
+    contactPhone: text("contact_phone"),
+    people: integer("people"),
+    note: text("note").notNull().default(""),
+    /** Respostas com a pergunta junto: mudar o formulário depois não apaga o sentido delas. */
+    answers: jsonb("answers").$type<Answer[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Versão do código de conduta aceita. null = o evento não pedia. */
+    conductVersion: integer("conduct_version"),
+    status: text("status").$type<RegistrationStatus>().notNull(),
+    teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
+    decidedByLabel: text("decided_by_label"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("team_registrations_one_active").on(t.eventId, sql`lower(${t.name})`).where(sql`${t.status} IN ('pending', 'waitlist')`),
+    index("team_registrations_event_idx").on(t.eventId, t.createdAt),
+  ],
+);
+
+/* ------------------------------------------- conduta */
+
+export const eventConduct = pgTable("event_conduct", {
+  eventId: uuid("event_id")
+    .primaryKey()
+    .references(() => events.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(false),
+  body: text("body").notNull(),
+  contact: text("contact").notNull().default(""),
+  /** Sobe quando o texto muda: a inscrição guarda qual versão foi aceita. */
+  version: integer("version").notNull().default(1),
+});
+
+/** Ocorrências de conduta. Só admins leem; não mexem em nota nem vão ao telão. */
+export const conductReports = pgTable(
+  "conduct_reports",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
+    /** Nome da equipe na hora do registro, ou "Público". */
+    about: text("about").notNull(),
+    kind: text("kind").$type<ConductKind>().notNull(),
+    action: text("action").$type<ConductAction>().notNull(),
+    note: text("note").notNull(),
+    byLabel: text("by_label").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("conduct_reports_event_idx").on(t.eventId, t.createdAt)],
+);
+
+/* ------------------------------------------- página pública */
+
+/** /evento/SLUG. Só existe para o público enquanto estiver publicada. */
+export const eventPage = pgTable("event_page", {
+  eventId: uuid("event_id")
+    .primaryKey()
+    .references(() => events.id, { onDelete: "cascade" }),
+  slug: text("slug").notNull().unique(),
+  published: boolean("published").notNull().default(false),
+  config: jsonb("config").$type<PageConfig>().notNull(),
+});
+
+/* ------------------------------------------- operação do evento */
+
+/** Planta do local. O público só vê com `public`, dentro da página do evento. */
+export const eventMap = pgTable("event_map", {
+  eventId: uuid("event_id")
+    .primaryKey()
+    .references(() => events.id, { onDelete: "cascade" }),
+  config: jsonb("config").$type<MapConfig>().notNull(),
+  public: boolean("public").notNull().default(false),
+  version: integer("version").notNull().default(1),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Só os locais com alguma ocorrência. Sem linha = funcionando. */
+export const venueStatus = pgTable(
+  "venue_status",
+  {
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** O id do local no cronograma ("table:<id>", "field:Arena 1"...). */
+    venueId: text("venue_id").notNull(),
+    status: text("status").$type<VenueState>().notNull(),
+    note: text("note").notNull().default(""),
+    byLabel: text("by_label").notNull().default(""),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ name: "venue_status_pk", columns: [t.eventId, t.venueId] })],
+);
+
+/** Sinal de vida das mesas e salas: quem está com a tela aberta agora. */
+export const stationPresence = pgTable(
+  "station_presence",
+  {
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** "code:<id>", "room:<id>" ou id Clerk. */
+    whoId: text("who_id").notNull(),
+    label: text("label").notNull(),
+    kind: text("kind").$type<"mesa" | "banca">().notNull(),
+    busy: boolean("busy").notNull().default(false),
+    detail: text("detail").notNull().default(""),
+    /** Envios guardados no aparelho, esperando a internet voltar. */
+    queued: integer("queued").notNull().default(0),
+    seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ name: "station_presence_pk", columns: [t.eventId, t.whoId] })],
+);
+
+/** Chamada de uma equipe para um compromisso do cronograma. */
+export const teamCalls = pgTable(
+  "team_calls",
+  {
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    entryId: text("entry_id").notNull(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    status: text("status").$type<"called" | "here" | "absent">().notNull(),
+    times: integer("times").notNull().default(1),
+    title: text("title").notNull().default(""),
+    place: text("place").notNull().default(""),
+    calledAt: timestamp("called_at", { withTimezone: true }).notNull().defaultNow(),
+    byLabel: text("by_label").notNull().default(""),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ name: "team_calls_pk", columns: [t.eventId, t.entryId, t.teamId] })],
+);
+
+/** Prêmios: critérios, elegibilidade e decisão. As vencedoras só saem daqui pela cerimônia ou pela página, quando liberadas. */
+export const prizes = pgTable(
+  "prizes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
+    config: jsonb("config").$type<PrizeConfig>().notNull(),
+    winners: jsonb("winners").$type<PrizeWinner[]>().notNull().default(sql`'[]'::jsonb`),
+    decided: boolean("decided").notNull().default(false),
+    /** Justificativa, quando a decisão foge do resultado ou da elegibilidade. */
+    reason: text("reason").notNull().default(""),
+    decidedBy: text("decided_by"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    version: integer("version").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("prizes_event_idx").on(t.eventId, t.position)],
+);
+
+/** Envios feitos sem internet. "conflict" espera a decisão da organização: nada é descartado sozinho. */
+export const offlineOps = pgTable(
+  "offline_ops",
+  {
+    id: uuid("id").primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<OfflinePayload["kind"]>().notNull(),
+    outcome: text("outcome").$type<"applied" | "conflict" | "discarded">().notNull(),
+    reason: text("reason").notNull().default(""),
+    title: text("title").notNull().default(""),
+    /** Resultado calculado no servidor a partir da súmula guardada. */
+    sent: text("sent").notNull().default(""),
+    payload: jsonb("payload").$type<OfflinePayload>().notNull(),
+    byId: text("by_id").notNull(),
+    byLabel: text("by_label").notNull(),
+    madeAt: timestamp("made_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    resolvedBy: text("resolved_by"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [index("offline_ops_event_idx").on(t.eventId, t.outcome, t.createdAt)],
+);

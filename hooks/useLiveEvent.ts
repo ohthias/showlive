@@ -13,7 +13,7 @@ export type LiveStatus = "live" | "connecting" | "offline";
 export function useLiveEvent(
   initial: LiveSnapshot,
   audience: "public" | "staff" = initial.audience,
-  { enabled = true }: { enabled?: boolean } = {},
+  { enabled = true, cacheKey }: { enabled?: boolean; /** Guarda o último estado no aparelho, para a página abrir sem internet. */ cacheKey?: string } = {},
 ) {
   const [snapshot, setSnapshot] = useState(initial);
   const [status, setStatus] = useState<LiveStatus>("connecting");
@@ -29,6 +29,28 @@ export function useLiveEvent(
     setClockOffset(next.serverNow - Date.now());
     setSnapshot(next);
   }, []);
+
+  // Página aberta da cópia guardada: o estado e o relógio dela são antigos. Vale o último visto aqui.
+  useEffect(() => {
+    if (!cacheKey) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(cacheKey) ?? "null") as { snapshot: LiveSnapshot; offset: number } | null;
+      if (!saved || saved.snapshot.event.id !== initial.event.id) return;
+      const old = Math.abs(initial.serverNow - Date.now() - saved.offset) > 60_000;
+      if (old) setClockOffset(saved.offset);
+      if (saved.snapshot.revision > revRef.current) {
+        revRef.current = saved.snapshot.revision;
+        setSnapshot(saved.snapshot);
+      }
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao abrir a página
+  }, [cacheKey]);
+  useEffect(() => {
+    if (!cacheKey || status !== "live") return;
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify({ snapshot, offset: clockOffset }));
+    } catch {}
+  }, [cacheKey, snapshot, clockOffset, status]);
 
   /** Busca o snapshot agora (após uma ação própria, ou no modo polling). */
   const fetchOnce = useCallback(async () => {

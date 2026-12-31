@@ -8,8 +8,10 @@ import { useConfirm } from "@/components/ui/Confirm";
 import { useToast } from "@/components/ui/Toast";
 import { allCriteria, blankRubric, LIMITS, rubricId, scoreRubric } from "@/lib/judging/rubric";
 import type { RubricCriterion, RubricDefinition } from "@/lib/judging/rubric-types";
+import type { TeamAnswer } from "@/lib/judging/sheets";
+import { RubricVolunteers, type RubricLink } from "./RubricVolunteers";
 
-type Rubric = { id: string; name: string; description: string | null; weight: number; definition: RubricDefinition; sheets: number };
+type Rubric = { id: string; name: string; description: string | null; weight: number; definition: RubricDefinition; sheets: number; link: RubricLink; answers: TeamAnswer[] };
 type PresetSummary = {
   id: string;
   name: string;
@@ -33,11 +35,15 @@ export function RubricManager({
   rubrics,
   presetGroups,
   suggested,
+  site,
+  finished,
 }: {
   eventId: string;
   rubrics: Rubric[];
   presetGroups: Group[];
   suggested: string;
+  site: string;
+  finished: boolean;
 }) {
   const [editing, setEditing] = useState<Rubric | "new" | null>(null);
   const [pending, start] = useTransition();
@@ -135,6 +141,7 @@ export function RubricManager({
                       <Trash2 size={15} />
                     </button>
                   </div>
+                  <RubricVolunteers eventId={eventId} rubricId={r.id} rubricName={r.name} link={r.link} answers={r.answers} site={site} finished={finished} />
                 </li>
               );
             })}

@@ -6,34 +6,8 @@ import { getDb } from "@/db/client";
 import { rounds, scores, teams } from "@/db/schema";
 import { requireEventRole } from "@/lib/auth/access";
 import { cleanText, run, UserError } from "@/lib/auth/action";
+import { MAX_TEAMS, MAX_TEAMS_TEXT, parseTeamList } from "@/lib/competition/team-list";
 import { nudge } from "@/lib/live/live-hub";
-
-/** 200 equipes com nome, número e organização cabem com folga. */
-const MAX_TEAMS_TEXT = 50_000;
-const MAX_LINE = 300;
-
-/**
- * Aceita uma equipe por linha. Formatos:
- *   "Robôs do Sertão"
- *   "12345 - Robôs do Sertão"
- *   "12345; Robôs do Sertão; Escola X"
- */
-function parseLine(line: string) {
-  // Sem \s* em volta do separador: em linhas com muitos espaços a expressão ficava quadrática.
-  const parts = line.split(/[;\t]/).map((p) => p.trim());
-  let first = cleanText(parts[0]);
-  let number: string | null = null;
-  const m = first.match(/^#?(\d{1,6})\s*[-–—:]\s*(.+)$/);
-  if (m) {
-    number = m[1];
-    first = cleanText(m[2]);
-  } else if (parts.length > 1 && /^\d{1,6}$/.test(first)) {
-    number = first;
-    first = cleanText(parts[1]);
-    parts.splice(1, 1);
-  }
-  return { name: first.slice(0, 60), number, organization: parts[1] ? cleanText(parts[1], 80) : null };
-}
 
 export async function addTeams(eventId: string, text: string) {
   return run(async () => {
@@ -41,30 +15,16 @@ export async function addTeams(eventId: string, text: string) {
     if (typeof text !== "string") throw new UserError("Lista de equipes inválida.");
     if (text.length > MAX_TEAMS_TEXT) throw new UserError("Lista grande demais. Cole no máximo 200 equipes por vez.");
     const db = await getDb();
-    const existing = new Set(
-      (await db.select({ name: teams.name }).from(teams).where(eq(teams.eventId, eventId))).map((t) => t.name.toLowerCase()),
-    );
-
-    const seen = new Set<string>();
-    const rows = text
-      .split(/\r?\n/)
-      .map((l) => l.trim().slice(0, MAX_LINE))
-      .filter(Boolean)
-      .map(parseLine)
-      .filter((t) => {
-        const key = t.name.toLowerCase();
-        if (t.name.length < 1 || existing.has(key) || seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
+    const existing = await db.select({ name: teams.name }).from(teams).where(eq(teams.eventId, eventId));
+    const { teams: rows, skipped } = parseTeamList(text, existing.map((t) => t.name));
 
     if (!rows.length) throw new UserError("Nenhuma equipe nova (nomes vazios ou repetidos).");
-    if (existing.size + rows.length > 200) throw new UserError("Limite de 200 equipes por evento.");
+    if (existing.length + rows.length > MAX_TEAMS) throw new UserError(`Limite de ${MAX_TEAMS} equipes por evento.`);
 
     await db.insert(teams).values(rows.map((r) => ({ ...r, eventId })));
     nudge(eventId);
     revalidatePath(`/hub/${eventId}`, "layout");
-    return { added: rows.length, skipped: text.split(/\r?\n/).filter((l) => l.trim()).length - rows.length };
+    return { added: rows.length, skipped };
   });
 }
 

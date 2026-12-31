@@ -19,6 +19,7 @@ export function toFormProps(data: Loaded): { session: FormSession; rubrics: Form
     },
     rubrics: data.rubrics.map((r) => ({ id: r.id, name: r.name, description: r.description, definition: r.definition })),
     evaluations: data.evaluations.map((e) => ({
+      id: e.id,
       rubricId: e.rubricId,
       scores: e.scores,
       comments: e.comments,
