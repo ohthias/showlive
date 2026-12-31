@@ -17,7 +17,7 @@ export function CopyChip({ value, label, display, className = "" }: { value: str
       title={`Copiar ${label ?? value}`}
     >
       <span className="sr-only">Copiar</span>
-      {label && <span className="shrink-0 font-mono text-[10px] tracking-[0.14em] text-base-content/50">{label}</span>}
+      {label && <span className="shrink-0 font-mono text-[10px] tracking-[0.14em] text-base-content/65">{label}</span>}
       <span className="min-w-0 truncate font-mono font-bold tracking-[0.15em]">{display ?? value}</span>
       <span className="sr-only" role="status">
         {ok ? "Copiado" : ""}

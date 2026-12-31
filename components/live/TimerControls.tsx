@@ -17,7 +17,7 @@ export function TimerControls({
   eventId: string;
   timer: TimerState;
   clockOffset: number;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
 }) {
   const { status, label, remaining } = useTimer(timer, clockOffset);
   const { addToast } = useToast();
@@ -29,12 +29,12 @@ export function TimerControls({
     });
 
   const warn = status === "running" && remaining <= 30_000;
-  const btn = size === "sm" ? "btn-sm btn-square" : "btn-square";
+  const btn = size === "sm" ? "btn-sm btn-square" : size === "lg" ? "btn-lg btn-square" : "btn-square";
 
   return (
-    <div className="flex items-center gap-2">
+    <div className={`flex items-center gap-2 ${size === "lg" ? "justify-between" : ""}`}>
       <span
-        className={`min-w-[4.5ch] text-right font-mono font-bold tabular-nums ${size === "sm" ? "text-xl" : "text-3xl"} ${
+        className={`min-w-[4.5ch] font-mono font-bold tabular-nums ${size === "lg" ? "mr-auto text-5xl tracking-tight" : size === "sm" ? "text-right text-xl" : "text-right text-3xl"} ${
           warn ? "text-primary" : status === "paused" ? "text-base-content/50" : ""
         }`}
       >

@@ -10,12 +10,14 @@ import { ActivityBlock } from "./blocks/ActivityBlock";
 import { CodesBlock, type MesaCode } from "./blocks/CodesBlock";
 import { JudgingBlock } from "./blocks/JudgingBlock";
 import { PlayoffsBlock } from "./blocks/PlayoffsBlock";
+import { PulseBlock } from "./blocks/PulseBlock";
 import { RankingBlock } from "./blocks/RankingBlock";
 import { RoundsBlock } from "./blocks/RoundsBlock";
+import { ScreenPreviewBlock } from "./blocks/ScreenPreviewBlock";
 import { TimerBlock } from "./blocks/TimerBlock";
 import { WaitingBlock } from "./blocks/WaitingBlock";
 import { FunctionPicker } from "./FunctionPicker";
-import { CameraQuickToggle, SceneQuickSwitch, ScreenMessageBox } from "./ScreenControls";
+import { ScreenDesk } from "./ScreenControls";
 import { ThreadView } from "./ThreadView";
 
 interface Props {
@@ -40,6 +42,8 @@ export function Overview({ initial, facts, codes, role, functions, isAdmin, canE
   const phase = s.event.status;
   const live = phase === "live";
   const running = on("conduzir", "apurar");
+  // "Evento criado" sozinho não é novidade para ninguém.
+  const history = s.activity.some((a) => a.kind !== "event_created");
 
   return (
     <div className="space-y-6">
@@ -50,38 +54,38 @@ export function Overview({ initial, facts, codes, role, functions, isAdmin, canE
       )}
       <ThreadView snapshot={s} facts={facts} isAdmin={isAdmin} canEditScores={canEditScores} offline={status === "offline"} />
       {phase !== "draft" && <WaitingBlock s={s} isAdmin={isAdmin} canEditScores={canEditScores} judging={on("avaliar") ? facts.judging : null} />}
-      {phase !== "draft" && <FunctionPicker eventId={s.event.id} role={role} active={functions} />}
 
       {phase === "draft" ? (
         // Sem notas zeradas nem cronômetro parado: na preparação eles não dizem nada.
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2">
-          <CodesBlock s={s} codes={codes} site={site} />
-          <ActivityBlock s={s} />
+        <div className={`grid grid-cols-[minmax(0,1fr)] gap-6 ${history ? "xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" : ""}`}>
+          <ScreenPreviewBlock s={s} isAdmin={isAdmin} />
+          {history && <ActivityBlock s={s} />}
         </div>
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <div className="space-y-6">
-            {live && running && <RoundsBlock s={s} isAdmin={isAdmin} canEditScores={canEditScores} />}
-            {(!live || on("apurar")) && <RankingBlock s={s} canEditScores={canEditScores} />}
-            {running && <PlayoffsBlock s={s} />}
-            {!live && running && <RoundsBlock s={s} isAdmin={isAdmin} canEditScores={canEditScores} />}
-            {on("avaliar") && <JudgingBlock eventId={s.event.id} j={facts.judging} live={live} />}
-            {live && running && <ActivityBlock s={s} />}
+        <>
+          {running && <PulseBlock s={s} judging={on("avaliar") ? facts.judging : null} canEditScores={canEditScores} />}
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+            <div className="space-y-6">
+              {live && running && <RoundsBlock s={s} isAdmin={isAdmin} canEditScores={canEditScores} />}
+              {(!live || on("apurar")) && <RankingBlock s={s} canEditScores={canEditScores} />}
+              {running && <PlayoffsBlock s={s} />}
+              {!live && running && <RoundsBlock s={s} isAdmin={isAdmin} canEditScores={canEditScores} />}
+              {on("avaliar") && <JudgingBlock eventId={s.event.id} j={facts.judging} live={live} />}
+            </div>
+            <div className="space-y-6">
+              {/* O apurador sempre teve o cronômetro à mão; continua até a organização decidir o contrário. */}
+              {live && running && <TimerBlock s={s} clockOffset={clockOffset} isAdmin={isAdmin} />}
+              {live && isAdmin && on("transmitir") && (
+                <div id="telao" className="scroll-mt-28">
+                  <ScreenDesk eventId={s.event.id} settings={s.settings} clockOffset={clockOffset} />
+                </div>
+              )}
+              {live && on("conduzir") && <CodesBlock s={s} codes={codes} site={site} />}
+              {running && history && <ActivityBlock s={s} />}
+            </div>
           </div>
-          <div className="space-y-6">
-            {/* O apurador sempre teve o cronômetro à mão; continua até a organização decidir o contrário. */}
-            {live && running && <TimerBlock s={s} clockOffset={clockOffset} isAdmin={isAdmin} />}
-            {live && on("conduzir") && <CodesBlock s={s} codes={codes} site={site} />}
-            {live && isAdmin && on("transmitir") && (
-              <div id="telao" className="scroll-mt-28 space-y-6">
-                <ScreenMessageBox eventId={s.event.id} current={s.settings.screenMessage} clockOffset={clockOffset} />
-                <SceneQuickSwitch eventId={s.event.id} scenes={s.settings.scenes} />
-                <CameraQuickToggle eventId={s.event.id} camera={s.settings.camera} />
-              </div>
-            )}
-            {!live && running && <ActivityBlock s={s} />}
-          </div>
-        </div>
+          <FunctionPicker eventId={s.event.id} role={role} active={functions} />
+        </>
       )}
     </div>
   );

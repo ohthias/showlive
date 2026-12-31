@@ -13,8 +13,8 @@ export function TimerBlock({ s, clockOffset, isAdmin }: { s: LiveSnapshot; clock
   return (
     <div id="tempo" className="scroll-mt-28">
       <Panel title="Tempo da partida" action={<Timer size={16} className="text-base-content/40" />}>
-        <TimerControls eventId={s.event.id} timer={s.event.timer} clockOffset={clockOffset} />
-        <DurationPicker eventId={s.event.id} current={s.event.timer.durationSec} />
+        <TimerControls eventId={s.event.id} timer={s.event.timer} clockOffset={clockOffset} size="lg" />
+        <DurationPicker eventId={s.event.id} current={s.event.timer.durationSec} fll={s.event.format === "fll" || s.event.format === "fll_fe"} />
         {!s.settings.showTimer && isAdmin && (
           <p className="mt-3 text-xs text-base-content/55">
             O cronômetro está oculto no telão.{" "}
@@ -28,7 +28,7 @@ export function TimerBlock({ s, clockOffset, isAdmin }: { s: LiveSnapshot; clock
   );
 }
 
-function DurationPicker({ eventId, current }: { eventId: string; current: number }) {
+function DurationPicker({ eventId, current, fll }: { eventId: string; current: number; fll: boolean }) {
   const [pending, start] = useTransition();
   const { addToast } = useToast();
   const set = (sec: number) =>
@@ -38,19 +38,19 @@ function DurationPicker({ eventId, current }: { eventId: string; current: number
     });
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
-      {[150, 180, 300, 600].map((sec) => (
+      {[...new Set([150, 180, 300, 600, current])].sort((a, b) => a - b).map((sec) => (
         <button
           key={sec}
           type="button"
           disabled={pending}
           onClick={() => set(sec)}
           aria-pressed={current === sec}
-          className={`btn btn-sm min-h-11 ${current === sec ? "btn-neutral" : "btn-ghost border-base-300"}`}
+          className={`btn btn-sm min-h-11 font-mono ${current === sec ? "btn-neutral" : "btn-ghost border-base-300"}`}
         >
           {Math.floor(sec / 60)}:{String(sec % 60).padStart(2, "0")}
         </button>
       ))}
-      <span className="text-xs text-base-content/50">2:30 é o tempo oficial da partida</span>
+      {fll && <span className="text-xs text-base-content/65">2:30 é o tempo oficial da partida</span>}
     </div>
   );
 }

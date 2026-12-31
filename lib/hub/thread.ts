@@ -14,6 +14,8 @@ export interface Step {
   label: string;
   detail: string;
   state: StepState;
+  /** Não é preciso para seguir. */
+  optional?: boolean;
   /** Não impede nada, mas merece atenção. */
   warn?: boolean;
   /** Troca o rótulo do estado quando "Depois" ou "Na vez" não dizem a verdade. */
@@ -29,14 +31,14 @@ export interface Thread {
   progress?: { done: number; total: number };
 }
 
-type Draft = Omit<Step, "state"> & { done: boolean; optional?: boolean };
+type Draft = Omit<Step, "state"> & { done: boolean };
 
 /** Só uma etapa fica na vez: a primeira obrigatória que falta. */
 export function sequence(drafts: Draft[]): Step[] {
   const next = drafts.findIndex((d) => !d.done && !d.optional);
-  return drafts.map(({ done, optional, ...step }, i) => ({
+  return drafts.map(({ done, ...step }, i) => ({
     ...step,
-    state: done ? "feita" : i === next ? "vez" : optional ? "livre" : "falta",
+    state: done ? "feita" : i === next ? "vez" : step.optional ? "livre" : "falta",
   }));
 }
 
