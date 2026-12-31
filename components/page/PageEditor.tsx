@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Copy, Download, ExternalLink, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Download, ExternalLink, Megaphone, Plus, Trash2 } from "lucide-react";
 import { saveEventPage } from "@/app/actions/event-page";
+import { Frame } from "@/components/creator/Preview";
 import { QrCode } from "@/components/live/QrBadge";
 import { cornerBtn, Panel } from "@/components/ui/brand";
 import { useToast } from "@/components/ui/Toast";
-import { PAGE_LIMITS, PAGE_SECTIONS, type PageConfig, type PageSection } from "@/lib/page/page";
+import { PAGE_BLOCKS, PAGE_LIMITS, PAGE_SECTIONS, type PageConfig, type PageSection } from "@/lib/page/page";
+import { PREVIEW_MESSAGE } from "./PagePreview";
 
 export function PageEditor({
   eventId,
@@ -20,6 +22,7 @@ export function PageEditor({
   conductOn,
   sponsors,
   hasWhen,
+  map,
 }: {
   eventId: string;
   eventName: string;
@@ -30,6 +33,8 @@ export function PageEditor({
   conductOn: boolean;
   sponsors: number;
   hasWhen: boolean;
+  /** Situação da planta: não desenhada, só interna ou pública. */
+  map: "none" | "internal" | "public";
 }) {
   const [c, setC] = useState(saved);
   // O último conteúdo salvo daqui: o banco devolve as chaves em outra ordem.
@@ -40,6 +45,40 @@ export function PageEditor({
   const set = (p: Partial<PageConfig>) => setC((x) => ({ ...x, ...p }));
   const url = `${site || (typeof window === "undefined" ? "" : window.location.origin)}/evento/${slug}`;
   const changed = JSON.stringify(c) !== JSON.stringify(base);
+
+  const frame = useRef<HTMLIFrameElement>(null);
+  const draft = useRef(c);
+  draft.current = c;
+  useEffect(() => {
+    const send = () => frame.current?.contentWindow?.postMessage({ type: PREVIEW_MESSAGE, config: draft.current }, window.location.origin);
+    const on = (e: MessageEvent) => e.origin === window.location.origin && e.data?.type === `${PREVIEW_MESSAGE}:pronta` && send();
+    window.addEventListener("message", on);
+    send();
+    return () => window.removeEventListener("message", on);
+  }, [c]);
+  useEffect(() => {
+    if (!changed) return;
+    const on = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", on);
+    return () => window.removeEventListener("beforeunload", on);
+  }, [changed]);
+
+  const [notice, setNotice] = useState("");
+  /** Aviso do dia sai na hora, sem esperar o resto da página ser salvo. */
+  const postNotice = (notices: PageConfig["notices"], msg: string) =>
+    start(async () => {
+      try {
+        const r = await saveEventPage(eventId, { published, config: { ...base, notices } });
+        if (!r.ok) return addToast(r.error, "error", 6000);
+        setBase((b) => ({ ...b, notices }));
+        set({ notices });
+        setNotice("");
+        addToast(msg, "success");
+        router.refresh();
+      } catch {
+        addToast("Sem conexão com o servidor. O aviso não foi publicado.", "error");
+      }
+    });
 
   const save = (on: boolean, msg: string) =>
     start(async () => {
@@ -77,11 +116,20 @@ export function PageEditor({
   const note: Partial<Record<PageSection, string>> = {
     ...(conductOn ? {} : { conduct: "O código está desligado em Conduta: nada aparece." }),
     ...(sponsors ? {} : { sponsors: "Nenhum patrocinador no Creator: nada aparece." }),
+    prizes: "Vem de Premiação, em Prêmios.",
+    winners: "Ligue depois da cerimônia.",
     result: "Deixe para ligar depois da premiação, se houver uma.",
   };
 
+  const swap = (i: number, dir: -1 | 1) => {
+    const order = [...c.order];
+    [order[i], order[i + dir]] = [order[i + dir], order[i]];
+    set({ order });
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="min-w-0 space-y-6">
       <Panel
         title={published ? "Página no ar" : "Página fora do ar"}
         action={
@@ -144,6 +192,34 @@ export function PageEditor({
         )}
       </Panel>
 
+      <Panel title="Avisos do dia">
+        <form
+          className="flex flex-wrap gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const text = notice.trim();
+            if (text) postNotice([{ id: crypto.randomUUID(), text, at: Date.now() }, ...base.notices].slice(0, PAGE_LIMITS.notices), published ? "Aviso publicado na página." : "Aviso salvo. Ele aparece quando a página estiver no ar.");
+          }}
+        >
+          <input aria-label="Novo aviso" maxLength={240} placeholder="Ex.: o almoço começa às 12h30, no pátio" className="input input-bordered min-w-0 flex-1 basis-60" value={notice} onChange={(e) => setNotice(e.target.value)} />
+          <button className={`btn btn-primary min-h-11 ${cornerBtn}`} disabled={pending || !notice.trim()}>
+            <Megaphone size={16} aria-hidden /> Publicar aviso
+          </button>
+        </form>
+        {base.notices.length > 0 && (
+          <ul className="mt-3 divide-y divide-base-300">
+            {base.notices.map((n) => (
+              <li key={n.id} className="flex items-center gap-3 py-1.5">
+                <span className="min-w-0 flex-1 break-words text-sm">{n.text}</span>
+                <button type="button" className="btn btn-ghost btn-square" aria-label={`Tirar aviso: ${n.text}`} disabled={pending} onClick={() => postNotice(base.notices.filter((x) => x.id !== n.id), "Aviso retirado.")}>
+                  <Trash2 size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
       <form
         className="space-y-6"
         onSubmit={(e) => {
@@ -172,6 +248,44 @@ export function PageEditor({
             </div>
             {input("Link do mapa", "mapUrl", { type: "url", maxLength: 500, placeholder: "https://" })}
           </div>
+        </Panel>
+
+        <Panel title="Bom saber">
+          <ul className="space-y-3">
+            {c.info.map((x, i) => (
+              <li key={i} className="flex gap-2">
+                <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[1fr_1.6fr]">
+                  <input aria-label={`Assunto ${i + 1}`} placeholder="Estacionamento" maxLength={60} className="input input-bordered w-full" value={x.label} onChange={(e) => set({ info: c.info.map((y, k) => (k === i ? { ...y, label: e.target.value } : y)) })} />
+                  <input aria-label={`Informação ${i + 1}`} placeholder="Gratuito, entrada pela rua de trás" maxLength={400} className="input input-bordered w-full" value={x.text} onChange={(e) => set({ info: c.info.map((y, k) => (k === i ? { ...y, text: e.target.value } : y)) })} />
+                </div>
+                <button type="button" className="btn btn-ghost btn-square text-error" aria-label={`Tirar informação ${i + 1}`} onClick={() => set({ info: c.info.filter((_, k) => k !== i) })}>
+                  <Trash2 size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn btn-outline btn-sm mt-3 min-h-11" disabled={c.info.length >= PAGE_LIMITS.info} onClick={() => set({ info: [...c.info, { label: "", text: "" }] })}>
+            <Plus size={14} aria-hidden /> Informação
+          </button>
+        </Panel>
+
+        <Panel title="Fotos">
+          <ul className="space-y-3">
+            {c.gallery.map((x, i) => (
+              <li key={i} className="flex gap-2">
+                <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[1fr_1.6fr]">
+                  <input aria-label={`Descrição da foto ${i + 1}`} placeholder="O que a foto mostra" maxLength={160} className="input input-bordered w-full" value={x.alt} onChange={(e) => set({ gallery: c.gallery.map((y, k) => (k === i ? { ...y, alt: e.target.value } : y)) })} />
+                  <input aria-label={`Endereço da foto ${i + 1}`} placeholder="https://" maxLength={500} type="url" className="input input-bordered w-full" value={x.url} onChange={(e) => set({ gallery: c.gallery.map((y, k) => (k === i ? { ...y, url: e.target.value } : y)) })} />
+                </div>
+                <button type="button" className="btn btn-ghost btn-square text-error" aria-label={`Tirar foto ${i + 1}`} onClick={() => set({ gallery: c.gallery.filter((_, k) => k !== i) })}>
+                  <Trash2 size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="btn btn-outline btn-sm mt-3 min-h-11" disabled={c.gallery.length >= PAGE_LIMITS.gallery} onClick={() => set({ gallery: [...c.gallery, { url: "", alt: "" }] })}>
+            <Plus size={14} aria-hidden /> Foto
+          </button>
         </Panel>
 
         <Panel title="Perguntas frequentes">
@@ -285,10 +399,42 @@ export function PageEditor({
           </ul>
         </Panel>
 
+        <Panel title="Ordem dos blocos">
+          <p className="mb-2 text-sm text-base-content/70">Um bloco sem conteúdo não aparece.</p>
+          <ol className="divide-y divide-base-300">
+            {c.order.map((b, i) => (
+              <li key={b} className="flex items-center gap-2 py-1">
+                <span className="min-w-0 flex-1 text-sm font-medium">
+                  {PAGE_BLOCKS[b]}
+                  {b === "map" && map !== "public" && (
+                    <Link href={`/hub/${eventId}/planta`} className="link ml-2 font-normal">
+                      {map === "none" ? "Desenhar a planta" : "Tornar a planta pública"}
+                    </Link>
+                  )}
+                </span>
+                <button type="button" className="btn btn-ghost btn-square" aria-label={`Subir ${PAGE_BLOCKS[b]}`} disabled={!i} onClick={() => swap(i, -1)}>
+                  <ArrowUp size={16} />
+                </button>
+                <button type="button" className="btn btn-ghost btn-square" aria-label={`Descer ${PAGE_BLOCKS[b]}`} disabled={i === c.order.length - 1} onClick={() => swap(i, 1)}>
+                  <ArrowDown size={16} />
+                </button>
+              </li>
+            ))}
+          </ol>
+        </Panel>
+
         <button className={`btn min-h-11 ${changed ? `btn-primary ${cornerBtn}` : "btn-outline"}`} disabled={pending || !changed}>
           {changed ? "Salvar página" : "Tudo salvo"}
         </button>
       </form>
+      </div>
+      <aside aria-label="Prévia" className="min-w-0 xl:sticky xl:top-24 xl:self-start">
+        <h2 className="mb-2 font-bold">Como fica no celular</h2>
+        <div className="mx-auto w-full max-w-[300px] rounded-[2.2rem] border border-base-300 bg-neutral p-2">
+          <Frame src={`/hub/${eventId}/pagina/previa`} title="Prévia da página do evento" w={390} h={800} frameRef={frame} className="rounded-[1.7rem]" />
+        </div>
+        <p className="mt-2 text-center text-xs text-base-content/70">Acompanha o que você escreve, antes de salvar.</p>
+      </aside>
     </div>
   );
 }

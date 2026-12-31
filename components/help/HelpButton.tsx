@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { LifeBuoy } from "lucide-react";
 import { askHelp, cancelHelp } from "@/app/actions/help";
 import { cn, InlineAlert, ToolButton, ToolDialog, ToolInput } from "@/components/stage";
+import { usePathname } from "next/navigation";
+import { usePresence } from "@/hooks/usePresence";
 import { useToast } from "@/components/ui/Toast";
 import { HELP_KINDS, waited, type HelpCall, type HelpKind } from "@/lib/help/help";
 
@@ -17,6 +19,9 @@ export function HelpButton({ eventId, from }: { eventId: string; from: "mesa" | 
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const { addToast } = useToast();
+  // A mesa manda o próprio sinal, com o que está avaliando; a sala usa este botão, presente em todas as telas dela.
+  const inSession = /^\/banca\/[^/]+/.test(usePathname());
+  usePresence(eventId, "banca", { busy: inSession, detail: inSession ? "Em avaliação" : "", queued: 0 }, from === "banca");
 
   const load = useCallback(async () => {
     try {

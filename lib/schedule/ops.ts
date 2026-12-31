@@ -85,6 +85,10 @@ export type Op =
   | { op: "create"; item: ItemInput; dayIds?: string[] }
   | { op: "update"; id: string; version: number; item: ItemInput; series?: boolean }
   | { op: "move"; id: string; dayId: string; start: number; end: number; venue?: Swap; team?: Swap }
+  /** Os dois trocam de horário; cada um mantém a própria duração. */
+  | { op: "swap"; a: string; b: string }
+  /** Troca só o local, no mesmo horário. */
+  | { op: "venue"; id: string; from: string; to: string }
   | { op: "bulk"; ids: string[]; action: BulkAction }
   | { op: "sequence"; input: SequenceInput }
   | { op: "status"; id: string; status: StoredStatus; note?: string | null }
@@ -418,6 +422,22 @@ export function applyOp(state: ScheduleState, op: Op, ctx: OpContext): ScheduleS
     case "move": {
       const e = entryOf(op.id);
       return relocate(state, e, { dayId: String(op.dayId), start: minutes(op.start, "Horário"), end: minutes(op.end, "Horário"), venue: op.venue, team: op.team });
+    }
+
+    case "swap": {
+      const a = entryOf(op.a);
+      const b = entryOf(op.b);
+      if (a.id === b.id || !timed(a) || !timed(b)) throw new ScheduleError("Só dá para trocar duas atividades com horário.");
+      if (a.type === "block" || b.type === "block") throw new ScheduleError("Blocos não trocam de lugar.");
+      const out = relocate(state, a, { dayId: b.dayId, start: b.start, end: b.start + (a.end - a.start) });
+      return relocate(out, b, { dayId: a.dayId, start: a.start, end: a.start + (b.end - b.start) });
+    }
+
+    case "venue": {
+      const e = entryOf(op.id);
+      if (!timed(e)) throw new ScheduleError("Defina o horário antes de trocar o local.");
+      if (!e.venues.includes(op.from) || !allVenues(state).some((v) => v.id === op.to)) throw new ScheduleError("O local mudou enquanto você olhava. Atualize a página.");
+      return relocate(state, e, { dayId: e.dayId, start: e.start, end: e.end, venue: { from: op.from, to: op.to } });
     }
 
     case "bulk":

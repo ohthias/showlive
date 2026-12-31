@@ -6,6 +6,8 @@ import { checkTeam, checkTeamByLink } from "@/app/actions/checkin";
 import { cn, Segmented, ToolButton, ToolEmpty, ToolInput } from "@/components/stage";
 import { useConfirm } from "@/components/ui/Confirm";
 import { useToast } from "@/components/ui/Toast";
+import { useCheckinOutbox, withQueued } from "@/hooks/useCheckinOutbox";
+import { useOfflinePage } from "@/hooks/useOfflinePage";
 import { stateOf, type CheckinData, type CheckinPatch, type CheckinState, type CheckinTeam } from "@/lib/checkin/checkin";
 
 const STATE: Record<CheckinState, { label: string; cls: string; icon: typeof Check }> = {
@@ -17,7 +19,7 @@ export type CheckinSource = { eventId: string } | { slug: string };
 
 /** Lista de chegada, para o hub e para o link dos voluntários. */
 export function CheckinBoard({ source, initial, timeZone = "America/Sao_Paulo" }: { source: CheckinSource; initial: CheckinData; timeZone?: string }) {
-  const [data, setData] = useState(initial);
+  const [server, setData] = useState(initial);
   const [status, setStatus] = useState<"ok" | "offline" | "gone">("ok");
   const [filter, setFilter] = useState<"all" | CheckinState>("all");
   const [q, setQ] = useState("");
@@ -29,6 +31,9 @@ export function CheckinBoard({ source, initial, timeZone = "America/Sao_Paulo" }
   const link = "slug" in source ? source.slug : null;
   const url = "slug" in source ? `/api/credenciamento/${source.slug}` : `/api/credenciamento/evento/${source.eventId}`;
   const writing = useRef(0);
+  const outbox = useCheckinOutbox(source, name);
+  const data = withQueued(server, outbox.items);
+  useOfflinePage("/credenciamento/");
 
   useEffect(() => setData(initial), [initial]);
   useEffect(() => {
@@ -38,6 +43,8 @@ export function CheckinBoard({ source, initial, timeZone = "America/Sao_Paulo" }
   }, []);
 
   const load = useCallback(async () => {
+    const sent = await outbox.sync();
+    if (sent.length) setData((d) => withQueued(d, sent));
     const before = writing.current;
     try {
       const r = await fetch(url, { cache: "no-store" });
@@ -50,18 +57,25 @@ export function CheckinBoard({ source, initial, timeZone = "America/Sao_Paulo" }
     } catch {
       setStatus("offline");
     }
-  }, [url]);
+  }, [url, outbox.sync]);
   useEffect(() => {
     const tick = () => document.visibilityState === "visible" && void load();
     const id = setInterval(tick, 5000);
     document.addEventListener("visibilitychange", tick);
+    window.addEventListener("online", tick);
     return () => {
+      window.removeEventListener("online", tick);
       clearInterval(id);
       document.removeEventListener("visibilitychange", tick);
     };
   }, [load]);
 
   const send = async (t: CheckinTeam, patch: CheckinPatch) => {
+    // Com algo na fila, o novo toque entra atrás: a ordem dos toques é a que vale.
+    if (!navigator.onLine || outbox.items.length) {
+      if (!outbox.add(t.id, patch)) addToast(`Sem conexão, e este aparelho não conseguiu guardar a mudança em ${t.name}.`, "error", 8000);
+      return;
+    }
     writing.current++;
     setBusy((b) => new Set(b).add(t.id));
     // Resposta na hora; se o servidor recusar, a próxima leitura corrige.
@@ -83,7 +97,8 @@ export function CheckinBoard({ source, initial, timeZone = "America/Sao_Paulo" }
       const r = link ? await checkTeamByLink(link, t.id, patch, name) : await checkTeam((source as { eventId: string }).eventId, t.id, patch);
       if (!r.ok) addToast(r.error, "error", 5000);
     } catch {
-      addToast(`Sem conexão: a mudança em ${t.name} não foi salva.`, "error", 6000);
+      // Repetir é seguro: se o servidor recebeu e só a resposta se perdeu, o resultado é o mesmo.
+      if (!outbox.add(t.id, patch)) addToast(`Sem conexão: a mudança em ${t.name} não foi salva.`, "error", 6000);
     } finally {
       writing.current++;
       setBusy((b) => {
@@ -122,6 +137,11 @@ export function CheckinBoard({ source, initial, timeZone = "America/Sao_Paulo" }
             {status === "offline" && (
               <span role="status" className="inline-flex items-center gap-1 font-semibold">
                 <WifiOff size={14} aria-hidden /> Sem conexão
+              </span>
+            )}
+            {outbox.items.length > 0 && (
+              <span role="status" className="font-semibold">
+                {outbox.items.length === 1 ? "1 mudança guardada" : `${outbox.items.length} mudanças guardadas`} neste aparelho{outbox.blocked ? `. ${outbox.blocked}` : ""}
               </span>
             )}
           </p>

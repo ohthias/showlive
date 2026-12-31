@@ -138,10 +138,10 @@ export type ScreenSchedule = ReturnType<typeof screenSchedule> & { slug: string 
 
 /* ----------------------------------------------------------- calendário */
 
-const icsText = (v: string) => v.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1");
-const icsDate = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, "");
+export const icsText = (v: string) => v.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1");
+export const icsDate = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, "");
 /** Linhas de iCalendar têm no máximo 75 bytes; o resto continua na seguinte. */
-function fold(line: string) {
+export function fold(line: string) {
   const enc = new TextEncoder();
   const out: string[] = [];
   let cur = "";

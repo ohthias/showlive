@@ -119,3 +119,10 @@ export async function requireScoreEditor(eventId: string) {
   }
   throw new AccessError("Você não tem permissão para corrigir notas neste evento.");
 }
+
+/** O evento deixa o apurador corrigir notas? */
+export async function scorerCanEdit(eventId: string) {
+  const db = await getDb();
+  const [s] = await db.select({ ok: eventSettings.scorersCanEdit }).from(eventSettings).where(eq(eventSettings.eventId, eventId)).limit(1);
+  return !!s?.ok;
+}

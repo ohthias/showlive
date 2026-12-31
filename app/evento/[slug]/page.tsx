@@ -3,14 +3,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { EventLanding } from "@/components/page/EventLanding";
 import { getDb } from "@/db/client";
-import { podiumOf } from "@/lib/competition/podium";
-import { buildSnapshot } from "@/lib/live/snapshot";
+import { pageLoaders } from "@/lib/page/loaders";
 import { loadPublicEvent } from "@/lib/page/store";
 
 export const dynamic = "force-dynamic";
 
-/** Título e página usam a mesma leitura. O resultado sai do snapshot PÚBLICO: nada pendente ou oculto. */
-const load = cache(async (slug: string) => loadPublicEvent(await getDb(), slug, async (event) => podiumOf(await buildSnapshot(event, "public"))));
+/** Título e página usam a mesma leitura. */
+const load = cache(async (slug: string) => loadPublicEvent(await getDb(), slug, pageLoaders));
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -27,7 +26,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** Página pública do evento, sem conta: /evento/SLUG */
 export default async function PublicEventPage({ params }: Props) {
-  const event = await load((await params).slug);
+  const { slug } = await params;
+  const event = await load(slug);
   if (!event) notFound();
-  return <EventLanding e={event} />;
+  return <EventLanding e={event} slug={slug} />;
 }

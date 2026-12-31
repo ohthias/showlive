@@ -27,23 +27,29 @@ export interface BuilderItem extends AwardSource {
   source?: string | null;
 }
 
-type Ranked = { teamId: string; rank: number | null; note: string };
+export type Ranked = { teamId: string; rank: number | null; note: string };
 const top = (rows: Ranked[]): AwardSource["winners"] => rows.flatMap((r) => (r.rank !== null && r.rank <= 3 ? [{ place: r.rank as Place, teamId: r.teamId, note: r.note }] : [])).slice(0, 9);
 const percent = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 
-export function awardSources(
+export const awardSources = (...args: Parameters<typeof rankedSources>): AwardSource[] => rankedSources(...args).map(({ ranking, ...src }) => ({ ...src, winners: top(ranking) }));
+
+/** O mesmo, com a classificação inteira: a gestão de prêmios precisa saber quem vem depois da inelegível. */
+export interface RankedSource extends Omit<AwardSource, "winners"> {
+  ranking: Ranked[];
+}
+export function rankedSources(
   s: LiveSnapshot,
   rubrics: ResultsRubric[],
   evaluations: ResultsEvaluation[],
   judging: { includeRobotGame: boolean; robotGameWeight: number },
-): AwardSource[] {
-  const out: AwardSource[] = [];
+): RankedSource[] {
+  const out: RankedSource[] = [];
   for (const r of rubrics)
     out.push({
       key: `rubric:${r.id}`,
       title: r.name,
       description: "",
-      winners: top(rankRubric(s.teams, r.id, evaluations).map((x) => ({ teamId: x.team.id, rank: x.percent === null ? null : x.rank, note: "" }))),
+      ranking: rankRubric(s.teams, r.id, evaluations).map((x) => ({ teamId: x.team.id, rank: x.percent === null ? null : x.rank, note: "" })),
     });
 
   for (const round of s.rounds) {
@@ -55,7 +61,7 @@ export function awardSources(
       key: `extra:${round.id}`,
       title: round.extra.name,
       description: "Desafio extra",
-      winners: top(rows.map((r) => ({ teamId: r.team.id, rank: rows.findIndex((x) => x.value === r.value) + 1, note: formatScore(r.value as number, f) }))),
+      ranking: rows.map((r) => ({ teamId: r.team.id, rank: rows.findIndex((x) => x.value === r.value) + 1, note: formatScore(r.value as number, f) })),
     });
   }
 
@@ -75,11 +81,11 @@ export function awardSources(
       const champion = p.champion.id;
       const second = p.final.find((x) => x.team.id !== champion)?.team.id;
       const rest = robotRows.filter((r) => r.rank !== null && r.teamId !== champion && r.teamId !== second);
-      robotRows = [{ teamId: champion, rank: 1, note: "" }, ...(second ? [{ teamId: second, rank: 2, note: "" }] : []), ...rest.slice(0, 1).map((r) => ({ ...r, rank: 3, note: "" }))];
+      robotRows = [{ teamId: champion, rank: 1, note: "" }, ...(second ? [{ teamId: second, rank: 2, note: "" }] : []), ...rest.map((r, i) => ({ ...r, rank: i + 3, note: "" }))];
     }
   }
   const robotTitle = s.event.format === "fll" || s.event.format === "fll_fe" ? "Desempenho do Robô" : (s.event.challenge?.name ?? "Classificação da competição");
-  out.push({ key: "robot", title: robotTitle, description: "", winners: top(robotRows) });
+  out.push({ key: "robot", title: robotTitle, description: "", ranking: robotRows });
 
   if (rubrics.length) {
     const sent = new Set(evaluations.filter((e) => e.status === "submitted").map((e) => e.teamId));
@@ -88,7 +94,7 @@ export function awardSources(
       key: "overall",
       title: "Campeã do torneio",
       description: "A melhor equipe no conjunto da avaliação",
-      winners: top(overall.map((r) => ({ teamId: r.team.id, rank: sent.has(r.team.id) ? r.rank : null, note: percent(r.overall) }))),
+      ranking: overall.map((r) => ({ teamId: r.team.id, rank: sent.has(r.team.id) ? r.rank : null, note: percent(r.overall) })),
     });
   }
   return out;

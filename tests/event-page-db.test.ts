@@ -19,7 +19,7 @@ import { listRegistrations, loadRegistration, publicRegistration, register, save
 let db: Db;
 let ev: schema.EventRow;
 const theme = { preset: "x", colors: ["#000000", "#ff0000", "#ffffff"] as [string, string, string], background: null, blur: false };
-const none = async () => [];
+const none = { podium: async () => [], schedule: async () => null };
 
 beforeAll(async () => {
   const p = drizzle(new PGlite(), { schema });
@@ -139,12 +139,12 @@ describe("página do evento", () => {
     await saveRegistration(db, ev.id, { open: true });
     await saveConduct(db, ev.id, { enabled: true, body: "Texto", contact: "" });
     const podium = vi.fn(async () => [{ name: "Alfa", value: "10" }]);
-    expect(await loadPublicEvent(db, slug, podium)).toMatchObject({ registration: { closesAt: null }, liveCode: null, result: [], conduct: { body: "Texto" } });
+    expect(await loadPublicEvent(db, slug, { ...none, podium })).toMatchObject({ registration: { closesAt: null }, live: { liveCode: null }, result: [], conduct: { body: "Texto" } });
     await db.update(schema.events).set({ status: "live", code: "PAG234" }).where(eq(schema.events.id, ev.id));
-    expect(await loadPublicEvent(db, slug, podium)).toMatchObject({ registration: null, liveCode: "PAG234", result: [] });
+    expect(await loadPublicEvent(db, slug, { ...none, podium })).toMatchObject({ registration: null, live: { liveCode: "PAG234" }, result: [] });
     expect(podium).not.toHaveBeenCalled();
     await db.update(schema.events).set({ status: "finished", code: null }).where(eq(schema.events.id, ev.id));
-    expect(await loadPublicEvent(db, slug, podium)).toMatchObject({ liveCode: null, result: [{ name: "Alfa" }] });
+    expect(await loadPublicEvent(db, slug, { ...none, podium })).toMatchObject({ live: { liveCode: null }, result: [{ name: "Alfa" }] });
   });
   it("resultado e ao vivo desligados não saem do servidor", async () => {
     const slug = await publish({ show: { ...DEFAULT_PAGE.show, live: false, teams: false, conduct: false } });

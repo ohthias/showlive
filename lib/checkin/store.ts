@@ -36,7 +36,7 @@ export async function eventOfSlug(db: Db, slug: string): Promise<string | null> 
  * atropelam: cada item marcado é somado ao que já está no banco.
  * Devolve false se a equipe não é deste evento.
  */
-export async function applyCheckin(db: Db, eventId: string, teamId: string, patch: CheckinPatch, by: string): Promise<boolean> {
+export async function applyCheckin(db: Db, eventId: string, teamId: string, patch: CheckinPatch, by: string, madeAt?: number): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/i.test(teamId)) return false;
   const { steps } = await loadSettings(db, eventId);
   const step = patch.step && steps.some((s) => s.id === patch.step!.id) ? { [patch.step.id]: !!patch.step.on } : {};
@@ -48,12 +48,15 @@ export async function applyCheckin(db: Db, eventId: string, teamId: string, patc
   // Conferir um item de quem ainda não chegou marca a chegada junto.
   const arrive = patch.arrived === true || (patch.arrived === undefined && !!patch.step?.on);
   const leave = patch.arrived === false;
+  // Marcada sem internet: vale a hora em que a equipe chegou, não a da sincronização.
+  const now = Date.now();
+  const at = new Date(madeAt && madeAt > now - 24 * 3_600_000 && madeAt < now ? madeAt : now).toISOString();
   const r = (await db.execute(sql`
     INSERT INTO team_checkins AS c (team_id, event_id, arrived_at, people, done, note, by_label)
-    SELECT t.id, t.event_id, CASE WHEN ${arrive} THEN now() END, ${people}::int, ${JSON.stringify(step)}::jsonb, ${note}, ${by}
+    SELECT t.id, t.event_id, CASE WHEN ${arrive} THEN ${at}::timestamptz END, ${people}::int, ${JSON.stringify(step)}::jsonb, ${note}, ${by}
     FROM teams t WHERE t.id = ${teamId}::uuid AND t.event_id = ${eventId}::uuid
     ON CONFLICT (team_id) DO UPDATE SET
-      arrived_at = CASE WHEN ${leave} THEN NULL WHEN ${arrive} THEN COALESCE(c.arrived_at, now()) ELSE c.arrived_at END,
+      arrived_at = CASE WHEN ${leave} THEN NULL WHEN ${arrive} THEN COALESCE(c.arrived_at, ${at}::timestamptz) ELSE c.arrived_at END,
       people = CASE WHEN ${setPeople} THEN EXCLUDED.people ELSE c.people END,
       done = c.done || EXCLUDED.done,
       note = CASE WHEN ${setNote} THEN EXCLUDED.note ELSE c.note END,

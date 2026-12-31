@@ -23,7 +23,7 @@ export function EventDock({
   const path = usePathname();
   const base = `/hub/${eventId}`;
   // Telas com barra de ação própria ou em tela cheia: o espaço é do trabalho.
-  if (/\/(creator|premiacao|cronograma|avaliacao\/(sessao|rubricas))/.test(path)) return null;
+  if (/\/(creator|premiacao|planta|cronograma|avaliacao\/(sessao|rubricas))/.test(path)) return null;
   const scores = canEditScores ? `${base}/${format === "alliance" ? "partidas" : "pontuacoes"}` : `${base}#classificacao`;
   const items = [
     { href: `${base}#agora`, label: "Agora", icon: CircleDot, active: path === base },

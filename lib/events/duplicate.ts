@@ -1,7 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { linkSlug } from "@/lib/codes/link-slug";
-import { accessCodes, eventConduct, eventMembers, eventPage, eventRegistration, eventSettings, events, judgingRooms, rounds, rubrics, teams, type EventRow } from "@/db/schema";
+import { accessCodes, eventConduct, eventMap, eventMembers, eventPage, prizes, eventRegistration, eventSettings, events, judgingRooms, rounds, rubrics, teams, type EventRow } from "@/db/schema";
 
 export interface DuplicateOptions {
   name: string;
@@ -19,7 +19,7 @@ export interface DuplicateOptions {
  */
 export async function duplicateEvent(db: Db, source: EventRow, owner: { userId: string; email: string; name: string | null }, o: DuplicateOptions): Promise<string> {
   const id = source.id;
-  const [settings, roundRows, codeRows, teamRows, rubricRows, roomRows, memberRows, [reg], [conduct], [page]] = await Promise.all([
+  const [settings, roundRows, codeRows, teamRows, rubricRows, roomRows, memberRows, [reg], [conduct], [page], [map], prizeRows] = await Promise.all([
     db.select().from(eventSettings).where(eq(eventSettings.eventId, id)).limit(1),
     db.select().from(rounds).where(eq(rounds.eventId, id)).orderBy(asc(rounds.position)),
     db.select().from(accessCodes).where(eq(accessCodes.eventId, id)).orderBy(asc(accessCodes.createdAt)),
@@ -30,6 +30,8 @@ export async function duplicateEvent(db: Db, source: EventRow, owner: { userId: 
     db.select().from(eventRegistration).where(eq(eventRegistration.eventId, id)).limit(1),
     db.select().from(eventConduct).where(eq(eventConduct.eventId, id)).limit(1),
     db.select().from(eventPage).where(eq(eventPage.eventId, id)).limit(1),
+    db.select().from(eventMap).where(eq(eventMap.eventId, id)).limit(1),
+    db.select().from(prizes).where(eq(prizes.eventId, id)).orderBy(asc(prizes.position)),
   ]);
 
   const [created] = await db
@@ -90,7 +92,19 @@ export async function duplicateEvent(db: Db, source: EventRow, owner: { userId: 
     // Formulário, conduta e página vão com endereço novo e fora do ar: nada é publicado sem querer.
     if (reg) inserts.push(db.insert(eventRegistration).values({ ...reg, eventId, slug: linkSlug(), open: false, closesAt: null }));
     if (conduct) inserts.push(db.insert(eventConduct).values({ ...conduct, eventId, version: 1 }));
-    if (page) inserts.push(db.insert(eventPage).values({ eventId, slug: linkSlug(), published: false, config: { ...page.config, show: { ...page.config.show, result: false } } }));
+    if (page) inserts.push(db.insert(eventPage).values({ eventId, slug: linkSlug(), published: false, config: { ...page.config, notices: [], show: { ...page.config.show, result: false, winners: false } } }));
+    // A planta vai sem as ligações: mesas, salas e equipes do evento novo têm outros ids.
+    if (map) inserts.push(db.insert(eventMap).values({ eventId, public: false, config: { floors: map.config.floors.map((f) => ({ ...f, items: f.items.map((i) => ({ ...i, teamId: null, venueId: i.venueId?.startsWith("arena:") ? i.venueId : null, label: i.teamId ? "Pit" : i.label })) })) } }));
+    if (prizeRows.length)
+      inserts.push(
+        db.insert(prizes).values(
+          prizeRows.map((p) => {
+            const rubric = p.config.source?.startsWith("rubric:") ? p.config.source.slice(7) : null;
+            const source = !rubric ? p.config.source : rubricRows.some((r) => r.id === rubric) ? `rubric:${idFor(rubric)}` : null;
+            return { eventId, position: p.position, config: { ...p.config, source: p.config.source?.startsWith("extra:") ? `extra:${idFor(p.config.source.slice(6))}` : source, excluded: [], nominees: [] } };
+          }),
+        ),
+      );
     if (roundRows.length) inserts.push(db.insert(rounds).values(roundRows.map((r) => ({ ...r, id: idFor(r.id), eventId }))));
     if (codeRows.length)
       inserts.push(

@@ -11,7 +11,6 @@ import {
   Eraser,
   LayoutDashboard,
   Lock,
-  LogOut,
   Megaphone,
   PauseCircle,
   Pencil,
@@ -23,11 +22,17 @@ import {
   Swords,
   WifiOff,
 } from "lucide-react";
-import { leaveMesa } from "@/app/actions/access";
 import { getMyScore, refereeAmendScore, refereeVoidScore, submitScore } from "@/app/actions/scores";
 import { TimerControls } from "@/components/live/TimerControls";
 import { TimerDisplay } from "@/components/live/TimerDisplay";
 import { MesaDeviceMenu, useMesaDevicePrefs } from "./MesaDevice";
+import { LeaveMesa } from "./LeaveMesa";
+import { OutboxPanel } from "@/components/offline/OutboxPanel";
+import { useOfflinePage } from "@/hooks/useOfflinePage";
+import { useOutbox, withTimeout } from "@/hooks/useOutbox";
+import { usePresence } from "@/hooks/usePresence";
+import { withOutbox } from "@/lib/offline/outbox";
+import type { OutboxItem } from "@/lib/offline/types";
 import { HelpButton } from "@/components/help/HelpButton";
 import { MesaRanking } from "./MesaRanking";
 import { cornerBtn, Logo, Tag } from "@/components/ui/brand";
@@ -65,13 +70,17 @@ interface Props {
   allowedRoundIds: string[] | null;
 }
 
-type Done = { team: string; round: string; points: number; label: string; gp: string | null; pending?: boolean; amended?: boolean };
+type Done = { team: string; round: string; points: number; label: string; gp: string | null; pending?: boolean; amended?: boolean; /** Guardada no aparelho, ainda não enviada. */ queued?: boolean };
 type AnyResponses = RoundResponses | CustomResponses | ObrResponses;
 
 export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true, keepScreenOn = true, scorerId, allowedRoundIds }: Props) {
   const [device, setDevice] = useMesaDevicePrefs(keepScreenOn);
   useWakeLock(device.keepScreenOn);
-  const { snapshot: s, status, clockOffset, refresh } = useLiveEvent(initial, "staff");
+  const { snapshot: server, status, clockOffset, refresh } = useLiveEvent(initial, "staff", { cacheKey: `showlive:mesa:${initial.event.id}` });
+  useOfflinePage("/mesa/");
+  const outbox = useOutbox(initial.event.id, status === "live", () => void refresh());
+  // Tudo abaixo já conta o que está guardado neste aparelho.
+  const s = useMemo(() => withOutbox(server, outbox.items), [server, outbox.items]);
   const { addToast } = useToast();
   const confirm = useConfirm();
   const [pending, start] = useTransition();
@@ -266,7 +275,21 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
     }
     start(async () => {
       const payload = { teamId: team.id, roundId: round.id, responses, teamConfirmed };
-      const r = editing ? await refereeAmendScore(s.event.id, payload) : await submitScore(s.event.id, payload);
+      let r: Awaited<ReturnType<typeof submitScore>>;
+      try {
+        r = await withTimeout(() => (editing ? refereeAmendScore(s.event.id, payload) : submitScore(s.event.id, payload)));
+      } catch {
+        // Correção de nota já enviada precisa do servidor; nota nova espera guardada.
+        if (editing) return addToast("Sem conexão: a correção não foi salva. Tente de novo quando a internet voltar.", "error", 8000);
+        const label = formatScore(preview.points, f);
+        const kept = outbox.add({ id: crypto.randomUUID(), madeAt: Date.now() + clockOffset, title: `${team.name}, ${round.name}`, value: label, points: preview.points, payload: { kind: "score", ...payload } });
+        if (!kept) return addToast("Sem conexão, e este aparelho não conseguiu guardar a nota. Não feche a súmula: anote no papel ou tente de novo.", "error", 15_000);
+        r = { ok: true, data: { points: preview.points, label, team: team.name, round: round.name, gp: preview.gp, pending: false } };
+        if (draftKey) sessionStorage.removeItem(draftKey);
+        setDone({ ...r.data, queued: true });
+        window.scrollTo({ top: 0 });
+        return;
+      }
       if (!r.ok) {
         addToast(r.error, "error", 6000);
         return;
@@ -279,6 +302,24 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
       window.scrollTo({ top: 0 });
     });
   };
+
+  /** Tira da caixa de saída e reabre a súmula com as respostas guardadas. */
+  const editQueued = (i: OutboxItem) => {
+    if (i.payload.kind !== "score") return;
+    const { teamId: t, roundId: r, responses: saved } = i.payload;
+    try {
+      sessionStorage.setItem(`mesa:${s.event.id}:${t}:${r}`, JSON.stringify(saved));
+    } catch {
+      return addToast("Este aparelho não conseguiu reabrir a súmula. O envio continua guardado.", "error", 6000);
+    }
+    outbox.remove(i.id);
+    setDone(null);
+    setEditing(null);
+    setTeamId(t);
+    setRoundId(r);
+    window.scrollTo({ top: 0 });
+  };
+  usePresence(s.event.id, "mesa", { busy: !!team && !done, detail: team && !done ? `Avaliando ${team.name}` : "", queued: outbox.items.length }, s.event.status === "live");
 
   // Ao trocar de etapa o foco vai para o título novo, em vez de se perder.
   const step = done ? "enviada" : team ? "sumula" : "equipe";
@@ -329,16 +370,14 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
               <LayoutDashboard size={18} />
             </Link>
           ) : (
-            <form action={leaveMesa}>
-              <button className="btn btn-ghost btn-sm btn-square" aria-label="Sair da mesa">
-                <LogOut size={18} />
-              </button>
-            </form>
+            <LeaveMesa eventId={s.event.id} queued={outbox.items.length} />
           )}
         </div>
       </header>
 
       <main id="conteudo" tabIndex={-1} className="mx-auto max-w-4xl px-4 pb-40 pt-5">
+        {/* Dentro da súmula o aviso encolheria o trabalho: ele espera na lista e no cartão de envio. */}
+        {(!team || !!done) && <OutboxPanel items={outbox.items} offline={status === "offline"} sending={outbox.sending} blocked={outbox.blocked} onSync={() => void outbox.sync()} onEdit={editQueued} onRemove={outbox.remove} />}
         {s.settings.mesaNotice && (
           <div className="mb-4 flex items-start gap-3 rounded-tl-2xl rounded-br-2xl border-2 border-info bg-info/10 p-4" role="status">
             <Megaphone className="mt-0.5 shrink-0 text-info" size={20} />
@@ -655,10 +694,11 @@ function DoneCard({ done, onNext, remaining }: { done: Done; onNext: () => void;
       <span className="mx-auto grid size-14 place-items-center rounded-tl-xl rounded-br-xl bg-success/15 text-success">
         <CheckCircle2 size={30} />
       </span>
-      <p className="kicker mt-5">/ {done.amended ? "NOTA CORRIGIDA" : "NOTA ENVIADA"} · {done.round}</p>
+      <p className="kicker mt-5">/ {done.queued ? "NOTA GUARDADA" : done.amended ? "NOTA CORRIGIDA" : "NOTA ENVIADA"} · {done.round}</p>
       <h1 id="mesa-titulo" tabIndex={-1} className="mt-2 break-words text-2xl font-black tracking-tight">{done.team}</h1>
       <p className="mt-3 font-mono text-6xl font-black tabular-nums text-primary">{done.label}</p>
       {done.gp && <p className="text-sm text-base-content/55">GP: {done.gp}</p>}
+      {done.queued && <p className="mt-3 rounded-tl-lg rounded-br-lg bg-warning/15 px-3 py-2 text-sm font-medium">Sem internet agora. A nota está neste aparelho e sai sozinha quando a conexão voltar.</p>}
       {done.pending && (
         <p className="mt-3 rounded-tl-lg rounded-br-lg bg-warning/15 px-3 py-2 text-sm font-medium">
           Aguardando aprovação da organização antes de aparecer no telão.

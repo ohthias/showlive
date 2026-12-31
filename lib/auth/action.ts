@@ -7,6 +7,9 @@ export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error:
 /** Erro com mensagem que pode ir para a tela. */
 export class UserError extends Error {}
 
+/** Falha inesperada: vale tentar de novo, ao contrário de uma recusa. */
+export const UNEXPECTED = "Algo deu errado. Tente de novo em instantes.";
+
 function pgCode(err: unknown): string | undefined {
   const e = err as { code?: string; cause?: { code?: string } };
   return e?.code ?? e?.cause?.code;
@@ -20,7 +23,7 @@ export async function run<T>(fn: () => Promise<T>, messages: { unique?: string }
     if (err instanceof UserError || err instanceof AccessError) return { ok: false, error: err.message };
     if (pgCode(err) === "23505") return { ok: false, error: messages.unique ?? "Esse registro já existe." };
     console.error("[action]", err);
-    return { ok: false, error: "Algo deu errado. Tente de novo em instantes." };
+    return { ok: false, error: UNEXPECTED };
   }
 }
 

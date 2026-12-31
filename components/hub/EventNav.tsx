@@ -1,6 +1,6 @@
 "use client";
 
-import { Globe, HeartHandshake, UserPlus } from "lucide-react";
+import { Globe, HeartHandshake, Lightbulb, ListChecks, MapPinned, Radar, UserPlus } from "lucide-react";
 import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -9,6 +9,10 @@ import { BookOpen, ChartNoAxesCombined, LifeBuoy, UserCheck, Mic, CalendarDays, 
 
 const ITEMS = [
   { href: "", label: "Visão geral", icon: Gauge, admin: false },
+  { href: "/central", label: "Central", icon: Radar, admin: false },
+  { href: "/fila", label: "Fila", icon: ListChecks, admin: false },
+  { href: "/assistente", label: "Assistente", icon: Lightbulb, admin: false },
+  { href: "/planta", label: "Planta", icon: MapPinned, admin: true },
   { href: "/resumo", label: "Resumo", icon: ChartNoAxesCombined, admin: true },
   { href: "/desafio", label: "Desafio", icon: Sparkles, admin: true, only: "custom" },
   { href: "/desafio", label: "Súmula e alianças", icon: Sparkles, admin: true, only: "alliance" },
@@ -37,8 +41,8 @@ const ITEMS = [
  */
 const GROUPS: { label: string; hrefs: string[] }[] = [
   { label: "Evento", hrefs: [""] },
-  { label: "Preparar", hrefs: ["/desafio", "/arenas", "/inscricoes", "/equipes", "/cronograma", "/credenciamento"] },
-  { label: "Conduzir", hrefs: ["/pontuacoes", "/partidas", "/avaliacao"] },
+  { label: "Preparar", hrefs: ["/desafio", "/arenas", "/inscricoes", "/equipes", "/cronograma", "/planta", "/credenciamento"] },
+  { label: "Conduzir", hrefs: ["/central", "/fila", "/assistente", "/pontuacoes", "/partidas", "/avaliacao"] },
   { label: "Mostrar", hrefs: ["/pagina", "/creator", "/premiacao", "/discursos"] },
   { label: "Gestão", hrefs: ["/conduta", "/resumo", "/acessos", "/configuracoes"] },
 ];

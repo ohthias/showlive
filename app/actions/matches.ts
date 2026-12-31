@@ -6,8 +6,8 @@ import { getDb } from "@/db/client";
 import { activity, eventSettings, matches, teams, type EventRow, type MatchRow } from "@/db/schema";
 import { getScorer, requireEventRole, requireScoreEditor, type ScorerIdentity } from "@/lib/auth/access";
 import { cleanText, run, UserError } from "@/lib/auth/action";
-import { buildMatchSchedule, scoreMatch, type AllianceConfig, type AllianceSlot, type MatchResult, type TeamMatchFlag } from "@/lib/competition/alliance";
-import { sanitizeCustomResponses, type Challenge } from "@/lib/competition/challenge";
+import { buildMatchSchedule, type AllianceConfig, type AllianceSlot, type MatchResult } from "@/lib/competition/alliance";
+import { allianceOf, evaluateMatch, type MatchResultInput } from "@/lib/competition/evaluate";
 import { nudge } from "@/lib/live/live-hub";
 import { getEventById } from "@/lib/live/snapshot";
 
@@ -21,11 +21,6 @@ const refresh = (eventId: string) => {
   nudge(eventId);
   revalidatePath(`/hub/${eventId}`, "layout");
 };
-
-function allianceOf(event: EventRow): { challenge: Challenge; cfg: AllianceConfig } {
-  if (event.format !== "alliance" || !event.challenge?.alliance) throw new UserError("Este evento não usa partidas de alianças.");
-  return { challenge: event.challenge, cfg: event.challenge.alliance };
-}
 
 const label = (n: number) => `Q${n}`;
 
@@ -177,27 +172,6 @@ export async function clearMatches(eventId: string, all = false) {
 }
 
 /* -------------------------------------------------------- resultados */
-
-export interface MatchResultInput {
-  matchId: string;
-  red: unknown;
-  blue: unknown;
-  flags?: Record<string, string>;
-  confirmed?: boolean;
-}
-
-function evaluateMatch(challenge: Challenge, cfg: AllianceConfig, match: MatchRow, input: MatchResultInput): MatchResult {
-  const inMatch = new Set([...match.red, ...match.blue].map((s) => s.teamId));
-  const flags: Record<string, TeamMatchFlag> = {};
-  for (const [teamId, f] of Object.entries(input.flags ?? {})) if (inMatch.has(teamId) && (f === "noshow" || f === "dq")) flags[teamId] = f;
-  const red = sanitizeCustomResponses(challenge, input.red);
-  const blue = cfg.mode === "versus" ? sanitizeCustomResponses(challenge, input.blue) : null;
-  try {
-    return scoreMatch(challenge, cfg, red, blue, flags);
-  } catch (err) {
-    throw new UserError((err as Error).message);
-  }
-}
 
 async function loadMatch(eventId: string, matchId: string) {
   const db = await getDb();

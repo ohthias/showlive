@@ -307,6 +307,31 @@ com o evento encerrado, e começa desligado por causa da premiação.
 
 Migração: `drizzle/0019_event_page.sql`.
 
+Blocos em ordem escolhida pela organização: horários por equipe, resultado, sobre, bom saber, planta, fotos, dúvidas, equipes e conduta. Avisos e chamadas se atualizam sozinhos (`GET /api/evento/:slug`, a cada 20 s). O editor mostra a prévia do rascunho num iframe (`/pagina/previa`). Vencedoras e resultado só saem do servidor com o evento encerrado e a seção ligada.
+
+## Operação ao vivo
+
+Migração: `drizzle/0020_operations.sql`. Regras puras em `lib/ops/`, com testes em `tests/operations.test.ts`.
+
+- **Central** (`/hub/ID/central`): locais, atrasos, mesas com a tela aberta, chamados e envios para decidir, relidos a cada 10 s (`GET /api/central/:id`, só membros). O atraso de um local é medido pelo primeiro horário vencido sem resultado, ou pelo último resultado que invadiu o horário seguinte. Vencidos há mais de 1h30 saem da conta e viram um aviso só.
+- **Fila** (`/fila`): partidas, sessões e atividades com equipes. Sem agenda, usa quem falta na rodada atual. Aponta ausentes (só se o credenciamento estiver em uso), conflito de horário e quem chamar. Chamada vale para `team_calls`; o público vê as sem resposta por até 20 min na página do evento.
+- **Assistente** (`/assistente`): regras em `lib/ops/insights.ts`, sem modelo de linguagem. Cada sugestão mostra a conta e o efeito antes; aplicar passa por `editSchedule`, com a mesma conferência de conflitos. Operações novas do cronograma: `swap` e `venue`.
+- **Planta** (`/planta`): grade por andar, até 5 andares e 150 peças. Pública só com a chave ligada **e** a página do evento no ar.
+- **Presença**: mesas e salas avisam a cada 30 s (`POST /api/presenca/:id`). Fora do ar depois de 90 s.
+
+### Sem internet
+
+Funciona na mesa (as duas) e no credenciamento. O telão, o hub, a sala de avaliação e o cronômetro precisam de conexão.
+
+- `public/sw.js` guarda a página da mesa e do credenciamento por link para abrir sem rede. Só em produção.
+- Nota nova sem resposta em 12 s vai para o `localStorage` (`lib/offline/outbox.ts`) e sai por `POST /api/sincronizar/:id`. É rota, não Server Action, porque o aparelho pode estar com uma versão anterior do site.
+- O servidor recalcula tudo e o id do envio evita repetição. Se outra nota chegou antes, o envio vira conflito em `offline_ops` e a organização escolhe na Central. Nada é sobrescrito nem descartado sozinho.
+- Correção de nota já enviada precisa de conexão. Sair da mesa apaga a cópia guardada.
+
+## Prêmios
+
+`/hub/ID/premiacao/premios`, só admins. Cada prêmio tem quem classifica (rubrica, partida, geral ou júri), regras de elegibilidade, indicações e decisão. `lib/prizes/prizes.ts` pula as inelegíveis e nunca desempata. Decidir fora da regra exige justificativa; mudar a regra reabre a decisão. "Levar para a cerimônia" cria ou atualiza slides com `source: prize:<id>`, sem ir ao telão.
+
 ## Hub: fio, funções e criação
 
 O Hub responde "o que precisa de mim agora?" com o modelo da Bancada do RoboStage.

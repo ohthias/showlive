@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Clock, LayoutDashboard, Lock, LogOut, Megaphone, PauseCircle, Send, Swords, Trophy, WifiOff } from "lucide-react";
-import { leaveMesa } from "@/app/actions/access";
+import { ArrowLeft, CheckCircle2, Clock, LayoutDashboard, Lock, Megaphone, PauseCircle, Send, Swords, Trophy, WifiOff } from "lucide-react";
 import { submitMatch } from "@/app/actions/matches";
 import { CustomScoreForm } from "@/components/challenge/CustomScoreForm";
 import { TimerControls } from "@/components/live/TimerControls";
@@ -18,6 +17,13 @@ import type { Challenge, CustomResponses } from "@/lib/competition/challenge";
 import { arrowNav } from "@/lib/a11y/keyboard";
 import type { LiveSnapshot, LiveTeam } from "@/lib/live/live-types";
 import { MesaDeviceMenu, useMesaDevicePrefs } from "./MesaDevice";
+import { LeaveMesa } from "./LeaveMesa";
+import { OutboxPanel } from "@/components/offline/OutboxPanel";
+import { useOfflinePage } from "@/hooks/useOfflinePage";
+import { useOutbox, withTimeout } from "@/hooks/useOutbox";
+import { usePresence } from "@/hooks/usePresence";
+import { withOutbox } from "@/lib/offline/outbox";
+import type { OutboxItem } from "@/lib/offline/types";
 import { HelpButton } from "@/components/help/HelpButton";
 
 type Side = "red" | "blue";
@@ -52,7 +58,10 @@ export function AllianceMesa({
 }) {
   const [device, setDevice] = useMesaDevicePrefs(keepScreenOn);
   useWakeLock(device.keepScreenOn);
-  const { snapshot: s, status, clockOffset, refresh } = useLiveEvent(initial, "staff");
+  const { snapshot: server, status, clockOffset, refresh } = useLiveEvent(initial, "staff", { cacheKey: `showlive:mesa:${initial.event.id}` });
+  useOfflinePage("/mesa/");
+  const outbox = useOutbox(initial.event.id, status === "live", () => void refresh());
+  const s = useMemo(() => withOutbox(server, outbox.items), [server, outbox.items]);
   const { addToast } = useToast();
   const confirm = useConfirm();
   const [pending, start] = useTransition();
@@ -63,7 +72,7 @@ export function AllianceMesa({
   const [side, setSide] = useState<Side>("red");
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [confirmed, setConfirmed] = useState(false);
-  const [done, setDone] = useState<{ number: number; red: number; blue: number | null; pending: boolean } | null>(null);
+  const [done, setDone] = useState<{ number: number; red: number; blue: number | null; pending: boolean; queued?: boolean } | null>(null);
   const [showRanking, setShowRanking] = useState(false);
 
   const teamOf = useMemo(() => new Map(s.teams.map((t) => [t.id, t])), [s.teams]);
@@ -137,7 +146,19 @@ export function AllianceMesa({
       if (ok === false) return;
     }
     start(async () => {
-      const r = await submitMatch(s.event.id, { matchId: match.id, red: draft.red, blue: draft.blue, flags: draft.flags, confirmed });
+      const payload = { matchId: match.id, red: draft.red, blue: draft.blue, flags: draft.flags as Record<string, string>, confirmed };
+      let r: Awaited<ReturnType<typeof submitMatch>>;
+      try {
+        r = await withTimeout(() => submitMatch(s.event.id, payload));
+      } catch {
+        const score = { red: preview.red.score, blue: preview.blue?.score ?? null };
+        const kept = outbox.add({ id: crypto.randomUUID(), madeAt: Date.now() + clockOffset, title: `Partida Q${match.number}`, value: `${score.red}${score.blue === null ? "" : ` × ${score.blue}`}`, points: null, payload: { kind: "match", ...payload } });
+        if (!kept) return addToast("Sem conexão, e este aparelho não conseguiu guardar o resultado. Não feche a súmula: anote no papel ou tente de novo.", "error", 15_000);
+        if (key) sessionStorage.removeItem(key);
+        setDone({ number: match.number, ...score, pending: false, queued: true });
+        window.scrollTo({ top: 0 });
+        return;
+      }
       if (!r.ok) return addToast(r.error, "error", 6000);
       if (key) sessionStorage.removeItem(key);
       if (device.vibrate && "vibrate" in navigator) navigator.vibrate?.(120);
@@ -146,6 +167,21 @@ export function AllianceMesa({
       window.scrollTo({ top: 0 });
     });
   };
+
+  const editQueued = (i: OutboxItem) => {
+    if (i.payload.kind !== "match") return;
+    const { matchId: m, red, blue, flags } = i.payload;
+    try {
+      sessionStorage.setItem(`mesa-alliance:${s.event.id}:${m}`, JSON.stringify({ red, blue, flags }));
+    } catch {
+      return addToast("Este aparelho não conseguiu reabrir a súmula. O envio continua guardado.", "error", 6000);
+    }
+    outbox.remove(i.id);
+    setDone(null);
+    setMatchId(m);
+    window.scrollTo({ top: 0 });
+  };
+  usePresence(s.event.id, "mesa", { busy: !!match && !done, detail: match && !done ? `Lançando Q${match.number}` : "", queued: outbox.items.length }, s.event.status === "live");
 
   const reset = () => {
     setDone(null);
@@ -195,16 +231,13 @@ export function AllianceMesa({
               <LayoutDashboard size={18} />
             </Link>
           ) : (
-            <form action={leaveMesa}>
-              <button className="btn btn-ghost btn-sm btn-square" aria-label="Sair da mesa">
-                <LogOut size={18} />
-              </button>
-            </form>
+            <LeaveMesa eventId={s.event.id} queued={outbox.items.length} />
           )}
         </div>
       </header>
 
       <main id="conteudo" tabIndex={-1} className="mx-auto max-w-4xl px-4 pb-44 pt-5">
+        {(!match || !!done) && <OutboxPanel items={outbox.items} offline={status === "offline"} sending={outbox.sending} blocked={outbox.blocked} onSync={() => void outbox.sync()} onEdit={editQueued} onRemove={outbox.remove} />}
         {s.settings.mesaNotice && (
           <div className="mb-4 flex items-start gap-3 rounded-tl-2xl rounded-br-2xl border-2 border-info bg-info/10 p-4" role="status">
             <Megaphone className="mt-0.5 shrink-0 text-info" size={20} />
@@ -233,7 +266,7 @@ export function AllianceMesa({
           <section className="rounded-tl-3xl rounded-br-3xl border-2 border-base-content bg-base-100 p-8 text-center shadow-[8px_8px_0_0_var(--color-primary)]">
             <CheckCircle2 size={44} className="mx-auto text-success" />
             <h1 id="mesa-titulo" tabIndex={-1} className="kicker mt-4">
-              / RESULTADO ENVIADO · Q{done.number}
+              / RESULTADO {done.queued ? "GUARDADO" : "ENVIADO"} · Q{done.number}
             </h1>
             {done.blue === null ? (
               <p className="mt-3 font-mono text-6xl font-black tabular-nums text-primary">{done.red}</p>
@@ -244,6 +277,7 @@ export function AllianceMesa({
                 <span className="text-info"><span className="sr-only">Azul: </span>{done.blue}</span>
               </p>
             )}
+            {done.queued && <p className="mt-3 text-sm font-medium">Sem internet agora. O resultado está neste aparelho e sai sozinho quando a conexão voltar.</p>}
             {done.pending && <p className="mt-3 text-sm text-warning">Aguardando aprovação da organização antes do telão.</p>}
             <button type="button" className={`btn btn-primary btn-lg mt-6 ${cornerBtn}`} onClick={reset}>
               Próxima partida
