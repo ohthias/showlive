@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { BookOpen, ClipboardList, Gauge, KeyRound, Map as MapIcon, NotebookPen, Palette, Settings2, Sparkles, Swords, Users } from "lucide-react";
+import { BookOpen, ClipboardList, Gauge, KeyRound, Map as MapIcon, NotebookPen, Palette, Settings2, Sparkles, Swords, Trophy, Users } from "lucide-react";
 
 const ITEMS = [
   { href: "", label: "Visão geral", icon: Gauge, admin: false },
@@ -15,6 +15,7 @@ const ITEMS = [
   { href: "/pontuacoes", label: "Pontuações", icon: ClipboardList, admin: true, scoresEditor: true, not: "alliance" },
   { href: "/partidas", label: "Partidas", icon: Swords, admin: true, scoresEditor: true, only: "alliance" },
   { href: "/avaliacao", label: "Avaliação", icon: NotebookPen, admin: false },
+  { href: "/premiacao", label: "Premiação", icon: Trophy, admin: true },
   { href: "/creator", label: "Creator", icon: Palette, admin: true },
   { href: "/acessos", label: "Acessos", icon: KeyRound, admin: true },
   { href: "/configuracoes", label: "Configurações", icon: Settings2, admin: true },

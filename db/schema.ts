@@ -6,6 +6,7 @@ import type { AllianceSlot, MatchResult } from "@/lib/competition/alliance-types
 import type { CameraSettings, ScreenMessage } from "@/lib/live/screen";
 import type { ScenesState } from "@/lib/live/scenes";
 import type { MobileConfig } from "@/lib/live/mobile";
+import type { AwardsCursor, AwardsDeck } from "@/lib/awards/awards";
 import type { EvaluationComments, EvaluationFeedback, EvaluationScores, RubricDefinition } from "@/lib/judging/rubric-types";
 import {
   bigint,
@@ -555,3 +556,22 @@ export const liveCodes = pgTable(
 );
 
 export type LiveCodeRow = typeof liveCodes.$inferSelect;
+
+/* ------------------------------------------- cerimônia de premiação */
+
+/**
+ * Fica fora de event_settings de propósito: `deck` tem as vencedoras, e
+ * event_settings é lido para montar o que o público recebe. O telão só vê o
+ * recorte do passo atual (lib/awards/awards.ts → awardsView).
+ */
+export const eventAwards = pgTable("event_awards", {
+  eventId: uuid("event_id")
+    .primaryKey()
+    .references(() => events.id, { onDelete: "cascade" }),
+  deck: jsonb("deck").$type<AwardsDeck>().notNull(),
+  /** Slide e passo no telão. null = cerimônia fora do ar. */
+  live: jsonb("live").$type<AwardsCursor>(),
+  /** Sobe a cada gravação do deck: detecta duas pessoas editando juntas. */
+  version: integer("version").notNull().default(1),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

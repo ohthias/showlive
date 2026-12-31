@@ -2,6 +2,7 @@ import type { ActivityPayload, EventTheme } from "@/db/schema";
 import type { ScoreFormat } from "../competition/format";
 import type { CameraSettings, ScreenMessage } from "./screen";
 import type { ScenesState } from "./scenes";
+import type { AwardsView } from "../awards/awards";
 import type { AllianceConfig, AllianceResult, AllianceSlot, TeamMatchFlag } from "../competition/alliance-types";
 
 /** Tudo o que uma tela ao vivo precisa. Serializável (vai pelo SSE). */
@@ -33,6 +34,8 @@ export interface LiveSnapshot {
   /** Formato de alianças: configuração e partidas (vazio nos outros formatos). */
   alliance: { config: AllianceConfig; groups: string[] } | null;
   matches: LiveMatch[];
+  /** Cerimônia de premiação no ar: só o que já pode aparecer (null = fora do ar). */
+  awards?: AwardsView | null;
 }
 
 export type LiveAllianceResult = Pick<AllianceResult, "score" | "base" | "penalty" | "byGroup" | "bonus" | "bonusRp">;

@@ -128,6 +128,53 @@ mesma parte antes, o servidor recusa em vez de apagar o trabalho dela
 Não há migração: cenas, transições e rodízio ficam em `event_settings.scenes`;
 o celular, em `events.theme.mobile`. O que falta recebe um padrão na leitura.
 
+## Premiação
+
+`/hub/:id/premiacao` (só admins) monta a cerimônia de entrega dos prêmios e a
+conduz ao vivo. Segue o modelo do [Slidev](https://sli.dev): slides com layout,
+cliques, transição e notas do apresentador. O Slidev em si é um app Vue
+compilado por apresentação, então aqui o motor é próprio
+(`components/awards/AwardsStage.tsx`) e a cerimônia pode ser **exportada** em
+`.md` para abrir lá (`lib/awards/slidev.ts`).
+
+- **Montar:** escolhe os prêmios (rubricas, desafios extras, partida,
+  classificação geral), a ordem de entrega e um modelo de cerimônia. As
+  vencedoras vêm dos resultados e podem ser trocadas; se o resultado mudar
+  depois, o slide avisa.
+- **Prêmios:** 5 layouts (Holofote, Pódio, Envelope, Painel, Cartaz), 4 tipos de
+  suspense (tambores, contagem, sorteio de nomes, nenhum), finalistas, empates e
+  prêmio individual com nome digitado. Revela do 3º ao 1º.
+- **Slides de texto:** capa, abertura de bloco, frase, texto, duas colunas,
+  imagem, citação, mural das equipes, contagem regressiva e encerramento.
+- **Apresentar** (`/premiacao/apresentar`): próximo passo, vencedoras, notas e
+  tempo. Teclado, passador de slides ou celular. **Ensaio** não mostra nada ao
+  público; **Colocar no telão** assume todas as telas abertas em `/e/CODIGO`
+  (exige evento ao vivo).
+- **Janela de projeção** (`/premiacao/tela`): segunda tela do mesmo computador,
+  por `BroadcastChannel`. Depois de aberta, segue os cliques mesmo sem internet.
+
+**Sigilo:** a cerimônia fica em `event_awards`, fora de `event_settings`. O
+telão só recebe o recorte do passo atual (`awardsView`); o nome da vencedora
+sai do servidor no clique da revelação, nunca antes. Ao mexer nisso, mantenha
+`tests/awards.test.ts` passando.
+
+### Modelos das temporadas da FIRST
+
+Na montagem, seis modelos trazem cenário, cores, frases e a lista de prêmios
+oficiais do programa: **BIOGLOW**, **UNEARTHED** e **SUBMERGED** (FLL
+Challenge), **BIOBUZZ** e **DECODE** (FTC) e **REBUILT** (FRC). O modelo da
+temporada do evento já vem marcado. As cores e o cenário também ficam em
+"Padrão da cerimônia → Cores e cenário", sem remontar os slides.
+
+- Dados e textos: `lib/awards/seasons.ts`. Temporada nova = um item em
+  `SEASON_LOOKS`, outro em `SEASON_MODELS`, o rótulo em `PALETTES`
+  (`lib/awards/awards.ts`) e um desenho em `components/awards/Scenery.tsx`.
+- Na FLL, Core Values, Projeto, Design, Desempenho e Champion's se preenchem
+  com os resultados. Na FTC, o Think usa a rubrica de portfólio e o Inspire, a
+  classificação geral, se existirem. Os demais são escolhidos à mão.
+- Os cenários são desenhos próprios. Logos oficiais não são redesenhados: use o
+  arquivo da FIRST num slide de imagem.
+
 ## Estilo do telão
 
 Em **Creator → Visual**, com prévia ao vivo do rascunho (a prévia muda

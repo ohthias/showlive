@@ -21,6 +21,7 @@ import {
 import { readableOn, resolveTvStyle, sanitizeTheme, type TvStyle } from "@/lib/live/themes";
 import { Bracket } from "./Bracket";
 import { AllianceBoard } from "./AllianceBoard";
+import { AwardsScreen } from "@/components/awards/AwardsScreen";
 import { CameraFeed, CameraMenu, useLocalCamera } from "./CameraFeed";
 import { ScreenBanner } from "./ScreenBanner";
 import { TimerDisplay } from "./TimerDisplay";
@@ -264,6 +265,9 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
       </Link>
     </>
   );
+
+  // Cerimônia de premiação no ar: ocupa a tela toda, no projetor e no celular.
+  if (s.awards && !preview) return <AwardsScreen view={s.awards} theme={s.event.theme} clockOffset={clockOffset} controls={controls} offline={status === "offline"} />;
 
   const statusBadge =
     s.event.status === "live" ? "AO VIVO" : s.event.status === "finished" ? "RESULTADO FINAL" : "EM PREPARAÇÃO";

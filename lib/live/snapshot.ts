@@ -3,6 +3,7 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { activity, eventSettings, events, matches, rounds, scores, teams, type EventRow, type EventSettingsRow } from "@/db/schema";
 import { challengeGroups } from "../competition/alliance-config";
+import { loadAwardsView } from "../awards/store";
 import { DEFAULT_CAMERA } from "./screen";
 import { publicSettings } from "./public-settings";
 import { sanitizeScenes } from "./scenes";
@@ -213,5 +214,6 @@ export async function buildSnapshot(event: EventRow, audience: "public" | "staff
     activity: liveActivity,
     alliance: isAlliance ? { config: event.challenge!.alliance!, groups: challengeGroups(event.challenge!) } : null,
     matches: liveMatches,
+    awards: audience === "public" ? await loadAwardsView(event, liveTeams, settings.showTeamDetails) : null,
   };
 }
