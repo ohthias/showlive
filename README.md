@@ -316,7 +316,7 @@ Migração: `drizzle/0020_operations.sql`. Regras puras em `lib/ops/`, com teste
 - **Central** (`/hub/ID/central`): locais, atrasos, mesas com a tela aberta, chamados e envios para decidir, relidos a cada 10 s (`GET /api/central/:id`, só membros). O atraso de um local é medido pelo primeiro horário vencido sem resultado, ou pelo último resultado que invadiu o horário seguinte. Vencidos há mais de 1h30 saem da conta e viram um aviso só.
 - **Fila** (`/fila`): partidas, sessões e atividades com equipes. Sem agenda, usa quem falta na rodada atual. Aponta ausentes (só se o credenciamento estiver em uso), conflito de horário e quem chamar. Chamada vale para `team_calls`; o público vê as sem resposta por até 20 min na página do evento.
 - **Assistente** (`/assistente`): regras em `lib/ops/insights.ts`, sem modelo de linguagem. Cada sugestão mostra a conta e o efeito antes; aplicar passa por `editSchedule`, com a mesma conferência de conflitos. Operações novas do cronograma: `swap` e `venue`.
-- **Planta** (`/planta`): grade por andar, até 5 andares e 150 peças. Pública só com a chave ligada **e** a página do evento no ar.
+- **Planta** (`/planta`): vista de cima em SVG, até 5 andares e 200 peças. Área livre por pontos, à mão livre ou puxando os vértices de qualquer peça (`points` relativos à caixa, passo de meia célula; geometria pura em `lib/venue/shape.ts`). Desenhos em `components/venue/art.tsx`, cores em `app/map.css`: nada estica, o espaço maior repete o módulo. Cada formato tem a própria arena (`ARENA_ART`). Pública só com a chave ligada **e** a página do evento no ar.
 - **Presença**: mesas e salas avisam a cada 30 s (`POST /api/presenca/:id`). Fora do ar depois de 90 s.
 
 ### Sem internet

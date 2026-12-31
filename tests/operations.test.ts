@@ -10,7 +10,8 @@ import { candidates, newPrize, NO_RULES, objections, prizeSources, sanitizePrize
 import { applyOp, type OpContext } from "@/lib/schedule/ops";
 import { DEFAULT_CONFIG, project } from "@/lib/schedule/schedule";
 import type { ScheduleItem, ScheduleState } from "@/lib/schedule/types";
-import { addPits, fit, MAP_LIMITS, newFloor, overlaps, sanitizeMap, starterMap } from "@/lib/venue/map";
+import { boxInside, innerBox, pathOf, rebox, simplify, toShape, type Point } from "@/lib/venue/shape";
+import { addPits, fit, layerOf, MAP_LIMITS, resize, newFloor, overlaps, sanitizeMap, starterMap } from "@/lib/venue/map";
 import { cleanOrder, BLOCK_ORDER, sanitizePage } from "@/lib/page/page";
 
 const T0 = Date.UTC(2026, 9, 10, 13, 0);
@@ -347,14 +348,145 @@ describe("prêmios", () => {
 describe("planta", () => {
   const venues = Array.from({ length: 12 }, (_, i) => ({ id: `v${i}`, name: `Arena ${i}`, kind: "arena" }));
   const teams = Array.from({ length: 40 }, (_, i) => ({ id: `t${i}`, name: `E${i}` }));
-  it("a planta inicial não sobrepõe peças e cabe nela mesma", () => {
-    const f = starterMap(venues, teams).floors[0];
-    for (const a of f.items) {
-      expect(a.x + a.w <= f.w && a.y + a.h <= f.h).toBe(true);
-      for (const b of f.items) if (a !== b) expect(overlaps(a, b)).toBe(false);
-    }
-    expect(f.items.filter((i) => i.teamId)).toHaveLength(40);
-    expect(addPits(f, teams)).toEqual(f);
+  it.each([
+    [0, 0, 0],
+    [1, 2, 12],
+    [12, 3, 40],
+    [30, 0, 60],
+    [2, 28, 5],
+  ])("planta inicial com %i arenas, %i salas e %i equipes: nada se sobrepõe nem sai do andar", (a, r, t) => {
+    const list = [
+      ...Array.from({ length: a }, (_, i) => ({ id: `a${i}`, name: `Arena ${i}`, kind: "arena" })),
+      ...Array.from({ length: r }, (_, i) => ({ id: `r${i}`, name: `Sala ${i}`, kind: "room" })),
+      { id: "p", name: "Palco", kind: "stage" },
+    ];
+    const people = Array.from({ length: t }, (_, i) => ({ id: `t${i}`, name: `E${i}` }));
+    const f = starterMap(list, people, "obr").floors[0];
+    const solid = f.items.filter((i) => layerOf(i.kind) === 1);
+    for (const x of f.items) expect(x.x >= 0 && x.y >= 0 && x.x + x.w <= f.w && x.y + x.h <= f.h).toBe(true);
+    for (const x of solid) for (const y of solid) if (x !== y) expect(overlaps(x, y), `${x.label} × ${y.label}`).toBe(false);
+    expect(f.items.filter((i) => i.teamId)).toHaveLength(t);
+    expect(addPits(f, people)).toEqual(f);
+    // O que o servidor grava é o que o editor montou.
+    expect(sanitizeMap({ floors: [f] }, { venues: new Set(list.map((v) => v.id)), teams: new Set(people.map((p) => p.id)) }).floors[0]).toEqual(f);
+  });
+  it("contorno livre: guarda pontos relativos e recusa o que não é área", () => {
+    const l: Point[] = [
+      [2, 2],
+      [8, 2],
+      [8, 5],
+      [5, 5],
+      [5, 9],
+      [2, 9],
+      [2, 2],
+    ];
+    const s = toShape(l)!;
+    expect(s).toMatchObject({ x: 2, y: 2, w: 6, h: 7 });
+    expect(s.points).toHaveLength(6);
+    expect(
+      toShape([
+        [0, 0],
+        [5, 0],
+        [0, 0],
+      ]),
+    ).toBeNull();
+    expect(
+      toShape([
+        [0, 0],
+        [5, 0],
+        [9, 0],
+      ]),
+    ).toBeNull();
+    expect(
+      toShape(
+        [
+          [1, 1],
+          [6, 1],
+        ],
+        true,
+      ),
+    ).toMatchObject({ w: 5, h: 0.5 });
+    // No L, a caixa que atravessa o canto de fora não serve.
+    expect(boxInside({ x: 0, y: 0, w: 3, h: 7 }, s.points)).toBe(true);
+    expect(boxInside({ x: 0, y: 0, w: 6, h: 7 }, s.points)).toBe(false);
+    expect(innerBox(s.points, s.w, s.h)).toEqual({ x: 0, y: 0, w: 3, h: 7 });
+  });
+  it("mão livre vira poucos vértices; arrastar um vértice não perde os outros", () => {
+    const circle = Array.from({ length: 90 }, (_, i): Point => [20 + 8 * Math.cos((i / 90) * 2 * Math.PI), 20 + 8 * Math.sin((i / 90) * 2 * Math.PI)]);
+    const s = simplify([...circle, circle[0]]);
+    expect(s.length).toBeGreaterThan(5);
+    expect(s.length).toBeLessThan(20);
+    expect(
+      rebox([
+        [3, 3],
+        [3, 3],
+        [6, 8],
+      ]).points,
+    ).toEqual([
+      [0, 0],
+      [0, 0],
+      [3, 5],
+    ]);
+    expect(
+      pathOf([
+        [0, 0],
+        [4, 0],
+        [4, 4],
+      ]),
+    ).toBe("M0 0L4 0L4 4Z");
+    expect(
+      pathOf(
+        [
+          [0, 0],
+          [4, 0],
+          [4, 4],
+        ],
+        { soft: true },
+      ),
+    ).toMatch(/^M.*Q4 0/);
+  });
+  it("mudar o tamanho escala o contorno; servidor limpa pontos e desenhos inventados", () => {
+    const f = newFloor();
+    const z = {
+      ...starterMap([], []).floors[0].items[0],
+      x: 0,
+      y: 0,
+      w: 4,
+      h: 4,
+      points: [
+        [0, 0],
+        [4, 0],
+        [2, 4],
+      ] as Point[],
+    };
+    expect(resize(z, 8, 2, f)).toMatchObject({
+      w: 8,
+      h: 2,
+      points: [
+        [0, 0],
+        [8, 0],
+        [4, 2],
+      ],
+    });
+    const raw = {
+      ...z,
+      art: "constructor",
+      rot: 45,
+      points: [
+        [0, 0],
+        ["x", 1],
+        [900, 0],
+        [2, 4],
+      ],
+    };
+    const [c] = sanitizeMap({ floors: [{ ...f, items: [raw] }] }, { venues: new Set(), teams: new Set() }).floors[0].items;
+    expect(c.points).toEqual([
+      [0, 0],
+      [4, 0],
+      [2, 4],
+    ]);
+    expect(c).not.toHaveProperty("art");
+    expect(c).not.toHaveProperty("rot");
   });
   it("peça nunca sai da planta", () => {
     expect(fit({ x: 99, y: -4, w: 500, h: 0 }, { w: 40, h: 26 })).toEqual({ x: 0, y: 0, w: 40, h: 1 });

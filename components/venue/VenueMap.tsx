@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, X, ZoomIn, ZoomOut } from "lucide-react";
 import { MAP_KINDS, type MapConfig, type MapItem, type MapKind } from "@/lib/venue/map";
-import { MAP_ICON, MapView } from "./MapView";
+import { MapThumb, MapView } from "./MapView";
 
 export interface Happening {
   now: string | null;
@@ -29,13 +29,18 @@ export function VenueMap({
   const [zoom, setZoom] = useState(1);
   const all = useMemo(() => map.floors.flatMap((f) => f.items.map((i) => ({ i, f }))), [map]);
   const floor = map.floors.find((f) => f.id === floorId) ?? map.floors[0];
-  const kinds = (Object.keys(MAP_KINDS) as MapKind[]).filter((k) => all.some((x) => x.i.kind === k));
+  // No celular a planta inteira fica miúda: já abre aproximada, e dá para arrastar.
+  useEffect(() => {
+    if (window.innerWidth < 640) setZoom(2);
+  }, []);
+  // Parede e porta ajudam a se situar, mas ninguém procura por elas.
+  const kinds = (Object.keys(MAP_KINDS) as MapKind[]).filter((k) => k !== "line" && k !== "zone" && k !== "wall" && all.some((x) => x.i.kind === k));
   const term = q.trim().toLowerCase();
   const nameOf = (i: MapItem) => (i.teamId && teams[i.teamId]) || i.label;
   const match = (i: MapItem) =>
     (!kind || i.kind === kind) && (!term || `${nameOf(i)} ${i.label} ${i.note} ${MAP_KINDS[i.kind].label}`.toLowerCase().includes(term));
   const filtering = !!kind || !!term;
-  const hits = filtering ? all.filter((x) => match(x.i)) : [];
+  const hits = filtering ? all.filter((x) => x.i.kind !== "line" && match(x.i)) : [];
   const sel = all.find((x) => x.i.id === picked) ?? all.find((x) => highlight && x.i.teamId === highlight && !picked) ?? null;
   const go = (id: string, f: string) => {
     setPicked(id);
@@ -71,27 +76,24 @@ export function VenueMap({
           type="button"
           className="btn btn-outline btn-square"
           aria-label="Aumentar a planta"
-          disabled={zoom >= 4}
-          onClick={() => setZoom((z) => Math.min(4, z + 1))}
+          disabled={zoom >= 5}
+          onClick={() => setZoom((z) => Math.min(5, z + 1))}
         >
           <ZoomIn size={18} />
         </button>
       </div>
       <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-0.5" role="group" aria-label="Filtrar por tipo">
-        {kinds.map((k) => {
-          const Icon = MAP_ICON[k];
-          return (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={kind === k}
-              onClick={() => setKind(kind === k ? "" : k)}
-              className={`btn btn-sm min-h-11 shrink-0 ${kind === k ? "btn-neutral" : "btn-outline"}`}
-            >
-              <Icon size={15} aria-hidden /> {MAP_KINDS[k].label}
-            </button>
-          );
-        })}
+        {kinds.map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={kind === k}
+            onClick={() => setKind(kind === k ? "" : k)}
+            className={`btn btn-sm min-h-11 shrink-0 ${kind === k ? "btn-secondary" : "btn-outline"}`}
+          >
+            {MAP_KINDS[k].label}
+          </button>
+        ))}
       </div>
       {map.floors.length > 1 && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Andar">
@@ -108,7 +110,14 @@ export function VenueMap({
           ))}
         </div>
       )}
-      <MapView floor={floor} zoom={zoom} selected={sel?.i.id} dimmed={filtering ? (i) => !match(i) : undefined} onPick={(i) => go(i.id, floor.id)} />
+      <MapView
+        floor={floor}
+        zoom={zoom}
+        selected={sel?.i.id}
+        nameOf={nameOf}
+        dimmed={filtering ? (i) => i.kind !== "line" && !match(i) : undefined}
+        onPick={(i) => i.kind !== "line" && go(i.id, floor.id)}
+      />
       {filtering && (
         <ul className="divide-y divide-base-300 border-y border-base-300" aria-label="Encontrados">
           {hits.slice(0, 12).map(({ i, f }) => (
@@ -129,10 +138,11 @@ export function VenueMap({
       <div aria-live="polite">
         {sel && (
           <div className="flex items-start gap-3 rounded-tl-2xl rounded-br-2xl border border-base-300 bg-base-100 p-4">
+            <MapThumb kind={sel.i.kind} art={sel.i.art} className="h-20 w-24 shrink-0 max-[22rem]:hidden" />
             <div className="min-w-0 flex-1">
               <p className="break-words text-lg font-bold leading-tight">{nameOf(sel.i)}</p>
               <p className="text-sm text-base-content/70">
-                {MAP_KINDS[sel.i.kind].label}
+                {sel.i.kind === "zone" ? "Área" : MAP_KINDS[sel.i.kind].label}
                 {map.floors.length > 1 ? `, ${sel.f.name}` : ""}
               </p>
               {sel.i.note && <p className="mt-1 break-words">{sel.i.note}</p>}

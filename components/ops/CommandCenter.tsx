@@ -173,7 +173,7 @@ export function CommandCenter({ initial, map, canEditScores }: { initial: OpsDat
                     return [i.id, v && v.tone !== "idle" ? { tone: v.tone, label: VENUE_TONE[v.tone].label } : undefined];
                   }),
                 )}
-                dimmed={(i) => !i.venueId}
+                dimmed={(i) => !i.venueId && i.kind !== "line" && i.kind !== "door" && i.kind !== "zone"}
                 onPick={(i) => {
                   if (!i.venueId) return;
                   setEditing(i.venueId);

@@ -1,0 +1,56 @@
+/* Planta do evento: cores de material, não de interface. Um só traço em todos os desenhos. */
+.vm {
+  --m-ink: #2b2620;
+  --m-ground: #e9e4d8;
+  --m-paper: #fbf9f3;
+  --m-floor: #f4efe3;
+  --m-wood: #d9b98a;
+  --m-plank: #cfa973;
+  --m-court: #ecd3a8;
+  --m-carpet: #d5d3dc;
+  --m-grass: #cfdcb4;
+  --m-leaf: #6f9150;
+  --m-asphalt: #cfcdc8;
+  --m-tile: #e3ebec;
+  --m-steel: #b4bcc0;
+  --m-dark: #3b3a3d;
+  --m-white: #ffffff;
+  --m-red: #cc3a34;
+  --m-blue: #2f55a4;
+  --m-yellow: #e6b13c;
+  --m-green: #3f8f5c;
+  --m-mat: #4d8f93;
+  --m-cloth: #8b98b8;
+  --m-halo: #fbf9f3;
+}
+[data-theme="darkScheme"] .vm {
+  --m-ink: #e8e1d3;
+  --m-ground: #1b1916;
+  --m-paper: #2b2824;
+  --m-floor: #312d28;
+  --m-wood: #8b6b43;
+  --m-plank: #6f5333;
+  --m-court: #5e4a30;
+  --m-carpet: #3d3c47;
+  --m-grass: #3a4a2c;
+  --m-leaf: #7fa45d;
+  --m-asphalt: #3b3a38;
+  --m-tile: #3a4345;
+  --m-steel: #6f787c;
+  --m-dark: #151417;
+  --m-white: #d9d4c8;
+  --m-red: #d9524b;
+  --m-blue: #5a80cf;
+  --m-yellow: #cf9d33;
+  --m-green: #4fa26f;
+  --m-mat: #35686b;
+  --m-cloth: #5f6c8c;
+  --m-halo: #1b1916;
+}
+.vm text { font-family: inherit; fill: var(--m-ink); paint-order: stroke; stroke: var(--m-halo); stroke-linejoin: round; }
+.vm-item { cursor: pointer; outline: none; }
+.vm-focus { opacity: 0; }
+.vm-item:focus-visible .vm-focus { opacity: 1; }
+.vm-drag { cursor: grab; }
+.vm-drag:active { cursor: grabbing; }
+.vm-draw { cursor: crosshair; touch-action: none; }

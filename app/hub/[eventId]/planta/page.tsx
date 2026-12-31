@@ -17,6 +17,7 @@ export default async function MapPage({ params }: { params: Promise<{ eventId: s
   return (
     <MapEditor
       eventId={event.id}
+      format={event.format}
       saved={map.config}
       isPublic={map.public}
       version={map.version}
