@@ -7,11 +7,14 @@ import type { CameraSettings, ScreenMessage } from "@/lib/live/screen";
 import type { ScenesState } from "@/lib/live/scenes";
 import type { MobileConfig } from "@/lib/live/mobile";
 import type { AwardsCursor, AwardsDeck } from "@/lib/awards/awards";
+import type { BreakScope, ItemType, Kind, LogChanges, Person, ScheduleConfig, StoredStatus } from "@/lib/schedule/types";
+import type { PublicSchedule } from "@/lib/schedule/public";
 import type { EvaluationComments, EvaluationFeedback, EvaluationScores, RubricDefinition } from "@/lib/judging/rubric-types";
 import {
   bigint,
   bigserial,
   boolean,
+  check,
   doublePrecision,
   index,
   integer,
@@ -22,6 +25,7 @@ import {
   timestamp,
   unique,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -575,3 +579,99 @@ export const eventAwards = pgTable("event_awards", {
   version: integer("version").notNull().default(1),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/* --------------------------------------------------------- cronograma */
+
+/**
+ * Cronograma do evento. `config` guarda dias, cronogramas, locais próprios e
+ * exceções justificadas (lib/schedule/types.ts). `version` é a trava da edição
+ * simultânea: toda gravação confere e sobe este número na mesma instrução SQL
+ * (lib/schedule/store.ts). Um gatilho aqui sobe events.revision.
+ */
+export const eventSchedule = pgTable(
+  "event_schedule",
+  {
+    eventId: uuid("event_id")
+      .primaryKey()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Endereço público: /programacao/SLUG. Vale com o evento fora do ar. */
+    slug: text("slug").notNull(),
+    published: boolean("published").notNull().default(false),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    /** true = o público acompanha cada mudança; false = vê a última versão publicada. */
+    liveUpdates: boolean("live_updates").notNull().default(true),
+    publishedView: jsonb("published_view").$type<PublicSchedule>(),
+    /** Faixa "agora / a seguir" no telão. */
+    showOnScreen: boolean("show_on_screen").notNull().default(false),
+    config: jsonb("config").$type<ScheduleConfig>().notNull(),
+    version: integer("version").notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [unique("event_schedule_slug_unique").on(t.slug)],
+);
+
+/** Atividades, pausas e blocos. Partidas e sessões ficam nas próprias tabelas. */
+export const scheduleItems = pgTable(
+  "schedule_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Ids dentro de event_schedule.config (tracks e days). */
+    trackId: text("track_id").notNull(),
+    dayId: text("day_id"),
+    type: text("type").$type<ItemType>().notNull(),
+    kind: text("kind").$type<Kind>().notNull(),
+    parentId: uuid("parent_id").references((): AnyPgColumn => scheduleItems.id, { onDelete: "set null" }),
+    seriesId: uuid("series_id"),
+    title: text("title").notNull(),
+    description: text("description"),
+    /** Observação interna: nunca sai do hub. */
+    notes: text("notes"),
+    /** Minutos desde a meia-noite, no fuso do evento. */
+    startMin: integer("start_min"),
+    endMin: integer("end_min"),
+    venues: jsonb("venues").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    category: text("category"),
+    teamIds: jsonb("team_ids").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    people: jsonb("people").$type<Person[]>().notNull().default(sql`'[]'::jsonb`),
+    scope: jsonb("scope").$type<BreakScope>(),
+    roundId: uuid("round_id").references(() => rounds.id, { onDelete: "set null" }),
+    status: text("status").$type<StoredStatus>().notNull().default("scheduled"),
+    statusNote: text("status_note"),
+    delayMin: integer("delay_min").notNull().default(0),
+    public: boolean("public").notNull().default(true),
+    version: integer("version").notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [
+    index("schedule_items_event_idx").on(t.eventId, t.dayId, t.startMin),
+    index("schedule_items_parent_idx").on(t.parentId),
+    check("schedule_items_time_check", sql`(${t.startMin} IS NULL AND ${t.endMin} IS NULL) OR (${t.startMin} >= 0 AND ${t.endMin} <= 1440 AND ${t.endMin} > ${t.startMin})`),
+  ],
+);
+
+/** Histórico de alterações do cronograma. */
+export const scheduleLog = pgTable(
+  "schedule_log",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** Id da atividade, "match:<id>" ou "session:<id>". Sem chave: sobrevive à exclusão. */
+    itemId: text("item_id"),
+    action: text("action").notNull(),
+    title: text("title").notNull(),
+    changes: jsonb("changes").$type<LogChanges>().notNull(),
+    reason: text("reason"),
+    by: text("by").notNull(),
+    byLabel: text("by_label").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("schedule_log_event_idx").on(t.eventId, t.id)],
+);
+
+export type EventScheduleRow = typeof eventSchedule.$inferSelect;
+export type ScheduleItemRow = typeof scheduleItems.$inferSelect;

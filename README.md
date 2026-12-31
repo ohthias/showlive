@@ -175,6 +175,47 @@ temporada do evento já vem marcado. As cores e o cenário também ficam em
 - Os cenários são desenhos próprios. Logos oficiais não são redesenhados: use o
   arquivo da FIRST num slide de imagem.
 
+## Cronograma
+
+`/hub/:id/cronograma` planeja, publica e acompanha a programação do evento. A
+página pública fica em `/programacao/LINK` e funciona com o evento em
+preparação.
+
+- **Dias:** cada um com data, identificação, abertura, início das atividades e
+  encerramento. Podem ser seguidos ou não. Trocar a data ou a ordem de um dia
+  leva a programação, as partidas e as avaliações dele junto.
+- **Atividades, pausas e blocos:** pausas (almoço, cerimônias, premiação,
+  manutenção…) reservam o horário do evento todo ou só de alguns espaços e
+  categorias, e podem se repetir em vários dias como série. Blocos agrupam
+  (etapa, sessão, período) em até 3 níveis.
+- **Sem cadastro repetido:** partidas de alianças e sessões de avaliação
+  aparecem sozinhas e continuam nas próprias tabelas; arrastar aqui muda o
+  horário lá. Mesas, arenas da OBR, campos e salas já vêm como locais.
+- **Conferência:** local ocupado, equipe em dois lugares, atividade durante
+  pausa e fora do funcionamento **impedem** salvar sem justificativa.
+  Responsável duplicado, intervalo curto, fora do bloco e falta de horário só
+  avisam. Exceções ficam registradas com motivo e autor.
+- **Visualizações:** ao vivo, lista, linha do tempo (arrastar ou Alt + setas),
+  calendário e agenda por local ou equipe.
+- **Por equipe:** a lista agrupa por equipe (inclusive as sem compromisso), a
+  linha do tempo troca a equipe ao arrastar entre faixas, a página pública tem
+  "Por equipe" e a impressão gera uma folha para cada uma.
+- **Andamento:** pelo relógio ou manual (Ajustes → Regras). O atraso pode
+  empurrar as próximas do mesmo local ou o dia todo e avisar no telão.
+- **Publicação:** link próprio, atualização a cada mudança ou só ao publicar,
+  visibilidade por cronograma e por atividade, `.ics`, impressão/PDF e a faixa
+  "agora / a seguir" no telão.
+
+**Para quem mexe no código:** as regras são funções puras em `lib/schedule/`
+(`ops.ts` edita, `conflicts.ts` confere, `public.ts` decide o que sai do hub).
+`store.ts` grava tudo numa instrução SQL só, que confere `event_schedule.version`:
+se alguém gravou antes, `mutate.ts` relê e aplica de novo. Horários são minutos
+dentro de um dia (`day_id` + `start_min`), no fuso do evento. Ao mudar o que é
+público, mantenha `tests/schedule.test.ts` passando.
+
+Instalação: `node cronograma.instalar.mjs` na raiz e depois a migração
+`drizzle/0012_schedule.sql`.
+
 ## Estilo do telão
 
 Em **Creator → Visual**, com prévia ao vivo do rascunho (a prévia muda

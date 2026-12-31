@@ -5,6 +5,7 @@ import { activity, eventSettings, events, matches, rounds, scores, teams, type E
 import { challengeGroups } from "../competition/alliance-config";
 import { loadAwardsView } from "../awards/store";
 import { DEFAULT_CAMERA } from "./screen";
+import { loadScreenSchedule } from "../schedule/data";
 import { publicSettings } from "./public-settings";
 import { sanitizeScenes } from "./scenes";
 import { safeBackground } from "./themes";
@@ -213,6 +214,7 @@ export async function buildSnapshot(event: EventRow, audience: "public" | "staff
     scores: liveScores,
     activity: liveActivity,
     alliance: isAlliance ? { config: event.challenge!.alliance!, groups: challengeGroups(event.challenge!) } : null,
+    schedule: audience === "public" ? await loadScreenSchedule(event) : null,
     matches: liveMatches,
     awards: audience === "public" ? await loadAwardsView(event, liveTeams, settings.showTeamDetails) : null,
   };

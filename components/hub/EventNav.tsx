@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { BookOpen, ClipboardList, Gauge, KeyRound, Map as MapIcon, NotebookPen, Palette, Settings2, Sparkles, Swords, Trophy, Users } from "lucide-react";
+import { BookOpen, CalendarDays, ClipboardList, Gauge, KeyRound, Map as MapIcon, NotebookPen, Palette, Settings2, Sparkles, Swords, Trophy, Users } from "lucide-react";
 
 const ITEMS = [
   { href: "", label: "Visão geral", icon: Gauge, admin: false },
@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/desafio", label: "Regras", icon: BookOpen, admin: false, only: "fll_fe" },
   { href: "/arenas", label: "Arenas e extras", icon: MapIcon, admin: true, only: "obr" },
   { href: "/equipes", label: "Equipes", icon: Users, admin: true },
+  { href: "/cronograma", label: "Cronograma", icon: CalendarDays, admin: false },
   { href: "/pontuacoes", label: "Pontuações", icon: ClipboardList, admin: true, scoresEditor: true, not: "alliance" },
   { href: "/partidas", label: "Partidas", icon: Swords, admin: true, scoresEditor: true, only: "alliance" },
   { href: "/avaliacao", label: "Avaliação", icon: NotebookPen, admin: false },

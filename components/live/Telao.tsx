@@ -24,6 +24,7 @@ import { AllianceBoard } from "./AllianceBoard";
 import { AwardsScreen } from "@/components/awards/AwardsScreen";
 import { CameraFeed, CameraMenu, useLocalCamera } from "./CameraFeed";
 import { ScreenBanner } from "./ScreenBanner";
+import { ScheduleStrip } from "@/components/schedule/ScheduleStrip";
 import { TimerDisplay } from "./TimerDisplay";
 import { QrBadge } from "./QrBadge";
 import { useWakeLock } from "@/hooks/useWakeLock";
@@ -287,6 +288,7 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
 
   const phone = desktop !== true && (
     <div className="tv-only-phone">
+      <ScheduleStrip phone schedule={s.schedule} clockOffset={clockOffset} colors={mobileTheme(eventTheme, mobile).colors} />
       <MobileView
         snapshot={s}
         config={mobile}
@@ -401,6 +403,9 @@ export function Telao({ initial, preview = false, forceScene }: { initial: LiveS
             <ScreenBanner message={s.settings.screenMessage} clockOffset={clockOffset} accent={accent} bg={onAccent} secondary={style.secondary} />
           </div>
         )}
+
+        {/* Programação: agora e a seguir. A cena livre tem a própria composição. */}
+        {flags.header && (scene?.layout as string | undefined) !== "free" && <ScheduleStrip schedule={s.schedule} clockOffset={clockOffset} colors={theme.colors} />}
 
         {/* ------------------------------------------ progresso */}
         {quals.length > 0 && (!scene || scene.layout === "ranking") && flags.header && (

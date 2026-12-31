@@ -1,0 +1,42 @@
+/* Cronograma — só o que os utilitários não cobrem. */
+
+/* Pausas: hachura, para se distinguirem das atividades também sem cor. */
+.sched-pause {
+  background-color: var(--color-base-100);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in oklab, var(--color-accent) 30%, transparent) 0 6px,
+    color-mix(in oklab, var(--color-accent) 12%, transparent) 6px 12px
+  );
+}
+/* Faixa da pausa atrás das linhas da linha do tempo. */
+.sched-pause-band {
+  background-image: repeating-linear-gradient(-45deg, color-mix(in oklab, var(--color-accent) 22%, transparent) 0 6px, transparent 6px 12px);
+}
+/* Fora do funcionamento do dia. */
+.sched-closed { background: color-mix(in oklab, var(--color-base-content) 7%, transparent); }
+.sched-grid {
+  background-image: linear-gradient(to right, var(--color-base-300) 1px, transparent 1px);
+  background-size: var(--hour) 100%;
+  background-position: var(--hour-offset, 0) 0;
+}
+
+/* Folha para imprimir ou salvar em PDF. */
+@page { margin: 14mm 12mm; }
+.schedule-sheet { color: #1a1814; background: #fff; }
+.schedule-sheet table { width: 100%; border-collapse: collapse; }
+.schedule-sheet th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; border-bottom: 1.5px solid #1a1814; padding: 4px 8px 4px 0; }
+.schedule-sheet td { vertical-align: top; border-bottom: 1px solid #d8d3c8; padding: 5px 8px 5px 0; font-size: 12px; line-height: 1.35; }
+.schedule-sheet tr[data-type="break"] td { background: #f6efdc; }
+.schedule-sheet tr[data-type="block"] td { background: #eeece6; font-weight: 700; }
+.schedule-sheet tr[data-status="cancelled"] .sheet-title { text-decoration: line-through; }
+
+@media print {
+  /* globals.css esconde tudo na impressão, menos as folhas. */
+  .schedule-sheet, .schedule-sheet * { visibility: visible; }
+  .schedule-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; padding: 0; box-shadow: none; border: 0; }
+  .schedule-sheet > section + section, .schedule-sheet article + article { break-before: page; }
+  .schedule-sheet tr { break-inside: avoid; }
+  .schedule-sheet thead { display: table-header-group; }
+  .schedule-sheet, .schedule-sheet td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
