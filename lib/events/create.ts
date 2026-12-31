@@ -1,30 +1,20 @@
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import {
-  accessCodes,
-  activity,
-  challengeTemplates,
-  eventMembers,
-  eventRegistration,
-  eventSettings,
-  events,
-  judgingRooms,
-  rounds,
-  rubrics,
-  teams,
-  userPreferences,
-} from "@/db/schema";
+import { challengeTemplates, events, userPreferences } from "@/db/schema";
 import { mergePrefs, type UserPrefs } from "@/lib/auth/prefs";
 import { findAlliancePreset } from "@/lib/competition/alliance-presets";
 import { blankChallenge, CHALLENGE_PRESETS, CHALLENGE_TYPES, sanitizeChallenge, type Challenge, type ChallengeType } from "@/lib/competition/challenge";
-import { linkSlug } from "@/lib/codes/link-slug";
 import { futureEditionChallenge } from "@/lib/competition/future-edition";
 import { isSeason } from "@/lib/competition/seasons";
 import { MAX_TEAMS, MAX_TEAMS_TEXT, parseTeamList } from "@/lib/competition/team-list";
 import { findPresetGroup } from "@/lib/judging/rubric-presets";
-import { sanitizeRubric } from "@/lib/judging/rubric";
+import { LIMITS, sanitizeRubric } from "@/lib/judging/rubric";
+import { loadRubricTemplatesById } from "@/lib/judging/rubric-templates";
 import { THEME_PRESETS, themeForSeason } from "@/lib/live/themes";
 import { defaultLeague, type ObrLeague } from "@/lib/obr/obr";
+import { DEFAULT_PAGE } from "@/lib/page/page";
+import { createFromBlueprint, type EventBlueprint } from "./blueprint";
+import { loadEventTemplate } from "./templates";
 import { EVENT_LIMITS, parseStartsAt, type CreateEventInput, type EventFormat } from "./input";
 
 /** Erro com mensagem que pode ir para a tela (Hub) ou para a resposta da API. */
@@ -40,6 +30,7 @@ const int = (v: unknown, lo: number, hi: number, fallback: number) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) && v !== null && v !== undefined && v !== "" ? Math.min(hi, Math.max(lo, n)) : fallback;
 };
+const bool = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fallback);
 
 /** Temporada, desafio e tempo de partida conforme o formato e o modelo escolhido. */
 async function resolveFormat(db: Db, ownerId: string, name: string, input: CreateEventInput, prefs: UserPrefs) {
@@ -108,6 +99,108 @@ async function resolveFormat(db: Db, ownerId: string, name: string, input: Creat
 }
 
 /**
+ * Rodadas, regras, mesas, avaliação e visual a partir do que foi escolhido.
+ * Serve para criar um evento e para guardar um template sem criar nenhum.
+ */
+export async function blueprintFromInput(db: Db, ownerId: string, name: string, raw: CreateEventInput, prefs: UserPrefs): Promise<EventBlueprint> {
+  if (!FORMATS.includes(raw.format)) throw new CreateEventError("Formato de evento desconhecido.");
+  const { format } = raw;
+
+  const group = raw.rubricGroup ? findPresetGroup(raw.rubricGroup) : null;
+  if (raw.rubricGroup && !group) throw new CreateEventError("Modelo de rubricas não encontrado.");
+  const presets = group ? group.presets.filter((p) => !group.recommended || group.recommended.includes(p.id)) : [];
+  const wanted = Array.isArray(raw.rubricTemplateIds) ? [...new Set(raw.rubricTemplateIds)].slice(0, LIMITS.rubricsPerEvent) : [];
+  const saved = await loadRubricTemplatesById(db, ownerId, wanted);
+  if (saved.length !== wanted.length) throw new CreateEventError("Template de rubrica não encontrado.");
+  const names = new Set<string>();
+  const rubrics = [...presets, ...saved]
+    .filter((r) => !names.has(r.name.toLowerCase()) && names.add(r.name.toLowerCase()))
+    .map((r, i) => ({ key: `r${i + 1}`, name: r.name, description: r.description, definition: sanitizeRubric(r.definition), weight: r.weight ?? 1 }));
+  if (rubrics.length > LIMITS.rubricsPerEvent) throw new CreateEventError(`Limite de ${LIMITS.rubricsPerEvent} rubricas por evento.`);
+  const roomCount = rubrics.length ? int(raw.roomCount, 0, EVENT_LIMITS.rooms, 1) : 0;
+
+  const theme = findTheme(raw.themeId) ?? THEME_PRESETS.find((t) => t.id === prefs.defaultTheme);
+  const { season, challenge, templateId, league, timerSec } = await resolveFormat(db, ownerId, name, raw, prefs);
+  // Alianças não têm rodadas nem mata-mata daqui: a classificação vem das partidas.
+  const choice = raw.playoffs ?? prefs.defaultPlayoffs;
+  const playoffs = format !== "alliance" && (choice === "final" || choice === "semifinal") ? choice : null;
+
+  const rounds: EventBlueprint["rounds"] =
+    format === "alliance"
+      ? []
+      : league
+        ? // OBR: uma rodada por arena.
+          league.arenas.map((a, i) => ({ key: `q${i + 1}`, name: `Rodada ${i + 1}`, position: i + 1, kind: "qualifying", meta: { arenaId: a.id } }))
+        : Array.from({ length: int(raw.roundCount, 1, EVENT_LIMITS.rounds, prefs.defaultRounds) }, (_, i) => ({
+            key: `q${i + 1}`,
+            name: `Round ${i + 1}`,
+            position: i + 1,
+            kind: "qualifying",
+            meta: null,
+          }));
+  if (playoffs === "semifinal") rounds.push({ key: "semifinal", name: "Semifinal", position: 1000, kind: "semifinal", meta: null });
+  if (playoffs) rounds.push({ key: "final", name: "Final", position: 1001, kind: "final", meta: null });
+
+  return {
+    version: 1,
+    format,
+    season,
+    challenge,
+    challengeTemplateId: templateId,
+    league,
+    location: text(raw.location ?? prefs.defaultLocation, EVENT_LIMITS.location) || null,
+    theme: theme?.theme ?? themeForSeason(format === "obr" ? "obr" : season),
+    timerDurationSec: timerSec ?? Math.min(3600, Math.max(10, prefs.defaultTimerSec)),
+    settings: {
+      // OBR: soma das 2 maiores notas (manual oficial).
+      rankingMode: format === "obr" ? "best2" : prefs.defaultRankingMode,
+      hideScoresUntilRoundEnds: bool(raw.hideScores, prefs.defaultHideScores),
+      showTimer: prefs.defaultShowTimer,
+      celebrateScores: prefs.defaultCelebrate,
+      showQrCode: prefs.defaultShowQrCode,
+      showTeamDetails: prefs.defaultTeamDetails,
+      rowsPerPage: prefs.defaultRowsPerPage,
+      requireApproval: bool(raw.requireApproval, prefs.defaultRequireApproval),
+      requireTeamConfirmation: prefs.defaultTeamConfirmation,
+      refereeEditWindowMin: prefs.defaultEditWindowMin,
+      volunteersControlTimer: prefs.defaultVolunteersTimer,
+      volunteersSeeRanking: prefs.defaultVolunteersRanking,
+      showMissionImages: prefs.defaultMissionImages,
+      ...(playoffs ? { enablePlayoffs: true, playoffFormat: playoffs } : {}),
+    },
+    rounds,
+    mesas: Array.from({ length: int(raw.mesaCount, 1, EVENT_LIMITS.mesas, prefs.defaultMesaCount) }, (_, i) => ({ label: `Mesa ${i + 1}`, active: true, rounds: null })),
+    rubrics,
+    rooms: Array.from({ length: roomCount }, (_, i) => ({ name: `Sala ${i + 1}`, active: true, rubrics: [] })),
+    registration: null,
+    conduct: null,
+    // Fora do ar até a organização publicar: só adianta quem organiza e o contato.
+    page: prefs.organizer || prefs.contact ? { ...DEFAULT_PAGE, organizer: prefs.organizer, contact: prefs.contact } : null,
+    map: null,
+    prizes: [],
+  };
+}
+
+function findTheme(id: string | undefined) {
+  if (!id) return undefined;
+  const theme = THEME_PRESETS.find((t) => t.id === id);
+  if (!theme) throw new CreateEventError("Tema do telão não encontrado.");
+  return theme;
+}
+
+/** Configuração de um template salvo, com o que o pedido pode trocar. */
+async function blueprintFromTemplate(db: Db, ownerId: string, raw: CreateEventInput): Promise<EventBlueprint> {
+  const tpl = await loadEventTemplate(db, ownerId, String(raw.eventTemplateId));
+  if (!tpl) throw new CreateEventError("Template de evento não encontrado.");
+  const theme = findTheme(raw.themeId);
+  return {
+    ...tpl.blueprint,
+    ...(theme ? { theme: theme.theme } : {}),
+    ...(raw.location === undefined || raw.location === null ? {} : { location: text(raw.location, EVENT_LIMITS.location) || null }),
+  };
+}
+
+/**
  * Cria o evento com tudo o que foi escolhido. Usado pelo Hub e pela API
  * (/api/v1/events): as regras são as mesmas nos dois caminhos.
  */
@@ -116,13 +209,8 @@ export async function createEventFor(
   owner: { userId: string; email?: string; name?: string | null },
   raw: CreateEventInput,
 ): Promise<{ id: string; format: EventFormat; created: boolean }> {
-  const [prefRow] = await db.select().from(userPreferences).where(eq(userPreferences.userId, owner.userId)).limit(1);
-  const prefs = mergePrefs(prefRow?.prefs);
-
   const name = text(raw.name, 80);
   if (name.length < 3) throw new CreateEventError("Dê um nome com pelo menos 3 letras.");
-  if (!FORMATS.includes(raw.format)) throw new CreateEventError("Formato de evento desconhecido.");
-  const { format } = raw;
 
   let startsAt: Date | null;
   try {
@@ -132,16 +220,8 @@ export async function createEventFor(
   }
 
   if ((raw.teamsText?.length ?? 0) > MAX_TEAMS_TEXT) throw new CreateEventError("Lista de equipes grande demais.");
-  const teamRows = parseTeamList(String(raw.teamsText ?? "")).teams;
-  if (teamRows.length > MAX_TEAMS) throw new CreateEventError(`Limite de ${MAX_TEAMS} equipes por evento.`);
-
-  const group = raw.rubricGroup ? findPresetGroup(raw.rubricGroup) : null;
-  if (raw.rubricGroup && !group) throw new CreateEventError("Modelo de rubricas não encontrado.");
-  const presets = group ? group.presets.filter((p) => !group.recommended || group.recommended.includes(p.id)) : [];
-  const roomCount = group ? int(raw.roomCount, 0, EVENT_LIMITS.rooms, 1) : 0;
-
-  const theme = THEME_PRESETS.find((t) => t.id === raw.themeId) ?? THEME_PRESETS.find((t) => t.id === prefs.defaultTheme);
-  if (raw.themeId && theme?.id !== raw.themeId) throw new CreateEventError("Tema do telão não encontrado.");
+  const teams = parseTeamList(String(raw.teamsText ?? "")).teams;
+  if (teams.length > MAX_TEAMS) throw new CreateEventError(`Limite de ${MAX_TEAMS} equipes por evento.`);
 
   const robostageEventId = text(raw.robostageEventId, 64) || null;
   const linked = async () => {
@@ -156,106 +236,25 @@ export async function createEventFor(
   const already = await linked();
   if (already) return already;
 
-  const { season, challenge, templateId, league, timerSec } = await resolveFormat(db, owner.userId, name, raw, prefs);
-  // Alianças não têm rodadas nem mata-mata daqui: a classificação vem das partidas.
-  const playoffs = format !== "alliance" && (raw.playoffs === "final" || raw.playoffs === "semifinal") ? raw.playoffs : null;
+  const blueprint = raw.eventTemplateId ? await blueprintFromTemplate(db, owner.userId, raw) : await blueprintFromInput(db, owner.userId, name, raw, await prefsOf(db, owner.userId));
+  const maxTeams = raw.registration?.maxTeams;
+  const id = await createFromBlueprint(db, blueprint, {
+    name,
+    owner,
+    startsAt,
+    robostageEventId,
+    teams,
+    openRegistration: raw.registration ? { maxTeams: maxTeams ? int(maxTeams, 1, MAX_TEAMS, MAX_TEAMS) : null } : null,
+  });
+  if (id) return { id, format: blueprint.format, created: true };
 
-  // Sem código: ele só é gerado quando o evento ficar ao vivo.
-  const [event] = await db
-    .insert(events)
-    .values({
-      code: null,
-      name,
-      ownerId: owner.userId,
-      format,
-      season,
-      challenge,
-      templateId,
-      league,
-      startsAt,
-      location: text(raw.location, EVENT_LIMITS.location) || null,
-      robostageEventId,
-      theme: theme?.theme ?? themeForSeason(format === "obr" ? "obr" : season),
-      timerDurationSec: timerSec ?? Math.min(3600, Math.max(10, prefs.defaultTimerSec)),
-    })
-    .onConflictDoNothing()
-    .returning({ id: events.id });
-  if (!event) {
-    // Dois pedidos ao mesmo tempo para o mesmo evento do calendário: vale o primeiro.
-    const first = await linked();
-    if (first) return first;
-    throw new CreateEventError("Não foi possível criar o evento. Tente de novo.");
-  }
+  // Dois pedidos ao mesmo tempo para o mesmo evento do calendário: vale o primeiro.
+  const first = await linked();
+  if (first) return first;
+  throw new CreateEventError("Não foi possível criar o evento. Tente de novo.");
+}
 
-  const eventId = event.id;
-  const roundRows: (typeof rounds.$inferInsert)[] =
-    format === "alliance"
-      ? []
-      : league
-        ? // OBR: uma rodada por arena.
-          league.arenas.map((a, i) => ({ eventId, name: `Rodada ${i + 1}`, position: i + 1, meta: { arenaId: a.id } }))
-        : Array.from({ length: int(raw.roundCount, 1, EVENT_LIMITS.rounds, prefs.defaultRounds) }, (_, i) => ({
-            eventId,
-            name: `Round ${i + 1}`,
-            position: i + 1,
-          }));
-  if (playoffs === "semifinal") roundRows.push({ eventId, name: "Semifinal", position: 1000, kind: "semifinal" });
-  if (playoffs) roundRows.push({ eventId, name: "Final", position: 1001, kind: "final" });
-
-  try {
-    await Promise.all([
-      db.insert(eventSettings).values({
-        eventId,
-        // OBR: soma das 2 maiores notas (manual oficial).
-        rankingMode: format === "obr" ? "best2" : prefs.defaultRankingMode,
-        hideScoresUntilRoundEnds: raw.hideScores ?? prefs.defaultHideScores,
-        showTimer: prefs.defaultShowTimer,
-        celebrateScores: prefs.defaultCelebrate,
-        requireApproval: raw.requireApproval === true,
-        ...(playoffs ? { enablePlayoffs: true, playoffFormat: playoffs } : {}),
-      }),
-      db.insert(eventMembers).values({ eventId, userId: owner.userId, email: owner.email || `${owner.userId}@clerk`, name: owner.name ?? null, role: "owner" }),
-      db.insert(accessCodes).values(
-        Array.from({ length: int(raw.mesaCount, 1, EVENT_LIMITS.mesas, Math.min(EVENT_LIMITS.mesas, Math.max(1, prefs.defaultMesaCount))) }, (_, i) => ({
-          eventId,
-          label: `Mesa ${i + 1}`,
-          code: null,
-        })),
-      ),
-      db.insert(activity).values({ eventId, kind: "event_created", payload: { by: owner.name ?? undefined } }),
-      raw.registration
-        ? db
-            .insert(eventRegistration)
-            .values({
-              eventId,
-              slug: linkSlug(),
-              open: true,
-              maxTeams: raw.registration.maxTeams ? int(raw.registration.maxTeams, 1, MAX_TEAMS, MAX_TEAMS) : null,
-            })
-        : null,
-      roundRows.length ? db.insert(rounds).values(roundRows) : null,
-      teamRows.length ? db.insert(teams).values(teamRows.map((t) => ({ ...t, eventId }))) : null,
-      presets.length
-        ? db.insert(rubrics).values(
-            presets.map((p, i) => ({
-              eventId,
-              name: p.name,
-              description: p.description,
-              definition: sanitizeRubric(p.definition),
-              weight: p.weight ?? 1,
-              position: i + 1,
-            })),
-          )
-        : null,
-      roomCount ? db.insert(judgingRooms).values(Array.from({ length: roomCount }, (_, i) => ({ eventId, name: `Sala ${i + 1}`, code: null }))) : null,
-    ]);
-  } catch (err) {
-    // O Neon por HTTP não tem transação interativa: evento pela metade é apagado (o resto cai em cascata).
-    await db
-      .delete(events)
-      .where(eq(events.id, eventId))
-      .catch(() => {});
-    throw err;
-  }
-  return { id: eventId, format, created: true };
+export async function prefsOf(db: Db, userId: string): Promise<UserPrefs> {
+  const [row] = await db.select().from(userPreferences).where(eq(userPreferences.userId, userId)).limit(1);
+  return mergePrefs(row?.prefs);
 }
