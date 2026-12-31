@@ -241,6 +241,24 @@ passando.
 Instalação: `node discursos.instalar.mjs` na raiz e depois a migração
 `drizzle/0013_speeches.sql`.
 
+## Duplicar, credenciar e atender
+
+- **Duplicar evento** (botão em cada evento de `/hub`, para dono e admins): cria
+  outro em preparação com o mesmo formato, desafio ou arenas, rodadas, mesas,
+  visual e configurações. Equipes, rubricas e salas, e acessos são opcionais.
+  Resultados, partidas, horários e códigos nunca vão (`lib/events/duplicate.ts`).
+- **Credenciamento** (`/hub/:id/credenciamento`): chegada das equipes, itens
+  conferidos (editáveis), número de pessoas e observação. O link
+  `/credenciamento/LINK` abre para voluntários sem conta; desativar troca o
+  endereço.
+- **Chamados** (`/hub/:id/chamados`): o botão **Ajuda** da mesa e da sala de
+  avaliação abre um pedido; a organização vê o aviso em qualquer página do
+  evento no hub, assume e resolve. Um pedido ativo por mesa ou sala. Só com o
+  evento ao vivo, e nunca aparece no telão.
+
+Instalação: `node novidades.instalar.mjs` na raiz e depois a migração
+`drizzle/0014_event_tools.sql`.
+
 ## Estilo do telão
 
 Em **Creator → Visual**, com prévia ao vivo do rascunho (a prévia muda

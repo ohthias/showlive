@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { ArrowUpRight, CalendarClock, Radio, Trophy, Users } from "lucide-react";
 import { CreateEventButton } from "@/components/hub/CreateEventDialog";
 import { StatusPill } from "@/components/hub/StatusPill";
+import { DuplicateEventButton } from "@/components/hub/DuplicateEventButton";
 import { EmptyState } from "@/components/ui/brand";
 import { AnimatedBackground, DisplayHeading } from "@/components/stage";
 import { getIdentity } from "@/lib/auth/access";
@@ -57,7 +58,7 @@ export default async function HubHome() {
             {events.map((e) => {
               const [bg, accent, text] = e.theme.colors;
               return (
-                <li key={e.id}>
+                <li key={e.id} className="relative">
                   <Link
                     href={`/hub/${e.id}`}
                     className="group block overflow-hidden rounded-tl-[1.5rem] rounded-br-[1.5rem] rounded-tr-md rounded-bl-md border border-base-300 bg-base-100 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_12px_30px_-18px_color-mix(in_oklab,var(--color-base-content)_45%,transparent)] focus-visible:outline-2 focus-visible:outline-primary"
@@ -88,6 +89,7 @@ export default async function HubHome() {
                       <ArrowUpRight size={16} className="text-base-content/30 transition group-hover:text-primary" />
                     </div>
                   </Link>
+                  {e.role !== "scorer" && <DuplicateEventButton eventId={e.id} name={e.name} className="absolute right-3 top-3" />}
                 </li>
               );
             })}

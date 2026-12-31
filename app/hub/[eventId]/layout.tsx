@@ -3,6 +3,7 @@ import { ArrowLeft, ClipboardCheck, KeyRound, Tv } from "lucide-react";
 import { CopyChip } from "@/components/hub/CopyChip";
 import { EventNav } from "@/components/hub/EventNav";
 import { StatusSwitch } from "@/components/hub/StatusSwitch";
+import { HelpWatcher } from "@/components/help/HelpWatcher";
 import { Kicker } from "@/components/stage";
 import { toolLinkClass } from "@/components/ui/tool";
 import { hasRole } from "@/lib/auth/access";
@@ -79,7 +80,10 @@ export default async function EventLayout({
         <aside className="sticky top-14 z-30 -mx-4 min-w-0 border-b border-base-300 bg-base-100/95 px-4 py-2 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-20 lg:z-auto lg:mx-0 lg:self-start lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <EventNav eventId={event.id} isAdmin={isAdmin} format={event.format} canEditScores={canEditScores} />
         </aside>
-        <div className="min-w-0">{children}</div>
+        <div className="min-w-0">
+          {event.status === "live" && <HelpWatcher eventId={event.id} />}
+          {children}
+        </div>
       </div>
     </div>
   );

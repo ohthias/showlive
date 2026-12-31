@@ -28,6 +28,7 @@ import { getMyScore, refereeAmendScore, refereeVoidScore, submitScore } from "@/
 import { TimerControls } from "@/components/live/TimerControls";
 import { TimerDisplay } from "@/components/live/TimerDisplay";
 import { MesaDeviceMenu, useMesaDevicePrefs } from "./MesaDevice";
+import { HelpButton } from "@/components/help/HelpButton";
 import { MesaRanking } from "./MesaRanking";
 import { cornerBtn, Logo, Tag } from "@/components/ui/brand";
 import { useConfirm } from "@/components/ui/Confirm";
@@ -321,6 +322,7 @@ export function Mesa({ initial, form, scorerLabel, via, confirmBeforeSend = true
           ) : (
             <TimerDisplay timer={s.event.timer} clockOffset={clockOffset} className="text-xl" />
           )}
+          <HelpButton eventId={s.event.id} from="mesa" />
           <MesaDeviceMenu prefs={device} onChange={setDevice} />
           {via === "member" ? (
             <Link href={`/hub/${s.event.id}`} className="btn btn-ghost btn-sm btn-square" aria-label="Voltar ao hub">

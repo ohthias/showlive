@@ -10,6 +10,8 @@ import type { AwardsCursor, AwardsDeck } from "@/lib/awards/awards";
 import type { BreakScope, ItemType, Kind, LogChanges, Person, ScheduleConfig, StoredStatus } from "@/lib/schedule/types";
 import type { PublicSchedule } from "@/lib/schedule/public";
 import type { SpeechKind, SpeechPrint } from "@/lib/speeches/speech";
+import type { CheckinStep } from "@/lib/checkin/checkin";
+import type { HelpKind, HelpStatus } from "@/lib/help/help";
 import type { EvaluationComments, EvaluationFeedback, EvaluationScores, RubricDefinition } from "@/lib/judging/rubric-types";
 import {
   bigint,
@@ -25,6 +27,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
@@ -726,3 +729,67 @@ export const speeches = pgTable(
 );
 
 export type SpeechRow = typeof speeches.$inferSelect;
+
+/* ------------------------------------------- credenciamento e chamados */
+
+/** Itens conferidos na chegada e o link para voluntários. */
+export const eventCheckin = pgTable(
+  "event_checkin",
+  {
+    eventId: uuid("event_id")
+      .primaryKey()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** /credenciamento/SLUG, sem conta, enquanto `shared`. */
+    slug: text("slug").notNull(),
+    shared: boolean("shared").notNull().default(false),
+    steps: jsonb("steps").$type<CheckinStep[]>().notNull(),
+  },
+  (t) => [unique("event_checkin_slug_unique").on(t.slug)],
+);
+
+/** Chegada de cada equipe. Sem linha = ainda não chegou. */
+export const teamCheckins = pgTable(
+  "team_checkins",
+  {
+    teamId: uuid("team_id")
+      .primaryKey()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    arrivedAt: timestamp("arrived_at", { withTimezone: true }),
+    people: integer("people"),
+    /** Itens conferidos: { id do item: true }. */
+    done: jsonb("done").$type<Record<string, boolean>>().notNull().default(sql`'{}'::jsonb`),
+    note: text("note").notNull().default(""),
+    byLabel: text("by_label").notNull().default(""),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("team_checkins_event_idx").on(t.eventId)],
+);
+
+/** Pedidos de ajuda das mesas e salas. Nada daqui chega ao telão. */
+export const helpCalls = pgTable(
+  "help_calls",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** "code:<id>", "room:<id>" ou id Clerk: quem pediu. */
+    callerId: text("caller_id").notNull(),
+    callerLabel: text("caller_label").notNull(),
+    kind: text("kind").$type<HelpKind>().notNull(),
+    note: text("note").notNull().default(""),
+    status: text("status").$type<HelpStatus>().notNull().default("open"),
+    takenByLabel: text("taken_by_label"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    takenAt: timestamp("taken_at", { withTimezone: true }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+  },
+  (t) => [
+    // Um pedido aberto por mesa ou sala: tocar duas vezes não duplica a fila.
+    uniqueIndex("help_calls_one_active").on(t.eventId, t.callerId).where(sql`${t.status} IN ('open', 'taken')`),
+    index("help_calls_event_idx").on(t.eventId, t.createdAt),
+  ],
+);

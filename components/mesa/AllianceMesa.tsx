@@ -18,6 +18,7 @@ import type { Challenge, CustomResponses } from "@/lib/competition/challenge";
 import { arrowNav } from "@/lib/a11y/keyboard";
 import type { LiveSnapshot, LiveTeam } from "@/lib/live/live-types";
 import { MesaDeviceMenu, useMesaDevicePrefs } from "./MesaDevice";
+import { HelpButton } from "@/components/help/HelpButton";
 
 type Side = "red" | "blue";
 type Draft = { red: CustomResponses; blue: CustomResponses; flags: Record<string, TeamMatchFlag> };
@@ -187,6 +188,7 @@ export function AllianceMesa({
           ) : (
             <TimerDisplay timer={s.event.timer} clockOffset={clockOffset} className="text-xl" />
           )}
+          <HelpButton eventId={s.event.id} from="mesa" />
           <MesaDeviceMenu prefs={device} onChange={setDevice} />
           {via === "member" ? (
             <Link href={`/hub/${s.event.id}/partidas`} className="btn btn-ghost btn-sm btn-square" aria-label="Voltar ao hub">
