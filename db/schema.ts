@@ -112,6 +112,11 @@ export const events = pgTable(
     /** Configuração da liga OBR Resgate: as 3 arenas e os desafios extras. */
     league: jsonb("league").$type<ObrLeague>(),
     status: eventStatusEnum("status").notNull().default("draft"),
+    /** Quando e onde. Opcionais: sem data, o Hub só não sabe dizer "é amanhã". */
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    location: text("location"),
+    /** Evento do calendário do RoboStage que deu origem a este (lib/api/events.ts). */
+    robostageEventId: text("robostage_event_id"),
     theme: jsonb("theme").$type<EventTheme>().notNull(),
 
     // Cronômetro compartilhado. Ninguém "conta" o tempo no servidor: cada
@@ -127,6 +132,8 @@ export const events = pgTable(
   (t) => [
     unique("events_code_unique").on(t.code),
     index("events_owner_idx").on(t.ownerId),
+    // Criar de novo a partir do mesmo evento do calendário não duplica.
+    uniqueIndex("events_owner_robostage_unique").on(t.ownerId, t.robostageEventId).where(sql`${t.robostageEventId} is not null`),
   ],
 );
 

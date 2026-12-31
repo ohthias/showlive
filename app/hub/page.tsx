@@ -1,106 +1,182 @@
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
-import { ArrowUpRight, CalendarClock, Radio, Trophy, Users } from "lucide-react";
-import { CreateEventButton } from "@/components/hub/CreateEventDialog";
-import { StatusPill } from "@/components/hub/StatusPill";
+import { ArrowRight, CalendarClock, Radio } from "lucide-react";
+import { CreateEventButton, type Suggested } from "@/components/hub/CreateEventDialog";
 import { DuplicateEventButton } from "@/components/hub/DuplicateEventButton";
+import { EventWhen } from "@/components/hub/EventWhen";
+import { StatusPill } from "@/components/hub/StatusPill";
+import { LiveThreadView } from "@/components/hub/ThreadView";
 import { EmptyState } from "@/components/ui/brand";
-import { AnimatedBackground, DisplayHeading } from "@/components/stage";
-import { getIdentity } from "@/lib/auth/access";
-import { listMyEvents, loadPrefs, loadTemplates } from "@/lib/live/hub-data";
-import { backgroundSrc } from "@/lib/live/background-src";
+import { toolLinkClass } from "@/components/ui/tool";
+import { getIdentity, hasRole, requireEventRole } from "@/lib/auth/access";
 import { formatLabel } from "@/lib/competition/event-format";
+import { loadHubFacts } from "@/lib/hub/facts";
+import { pickFocus, plural } from "@/lib/hub/thread";
+import { RUBRIC_PRESET_GROUPS, suggestedPresetGroup } from "@/lib/judging/rubric-presets";
+import { listMyEvents, loadPrefs, loadTemplates, type MyEvent } from "@/lib/live/hub-data";
+import { buildSnapshot } from "@/lib/live/snapshot";
 
 export const dynamic = "force-dynamic";
 
 const ROLE_LABEL = { owner: "Dono", admin: "Admin", scorer: "Apurador" } as const;
+const SECTIONS = [
+  { status: "live", title: "Ao vivo", action: "Conduzir" },
+  { status: "draft", title: "Em preparação", action: "Continuar" },
+  { status: "finished", title: "Encerrados", action: "Ver resultado" },
+] as const;
 
-export default async function HubHome() {
-  const { userId } = await auth();
+const rubricGroups = RUBRIC_PRESET_GROUPS.map((g) => ({
+  id: g.id,
+  label: g.label,
+  rubrics: g.presets.filter((p) => !g.recommended || g.recommended.includes(p.id)).map((p) => p.name),
+}));
+const suggested = Object.fromEntries((["fll", "fll_fe", "obr", "custom", "alliance"] as const).map((f) => [f, suggestedPresetGroup(f)])) as Suggested;
+
+/** Fio do evento em foco. Falhar aqui não pode derrubar a lista de eventos. */
+async function loadFocus(id: string) {
+  try {
+    const { event, role } = await requireEventRole(id, "scorer");
+    const [snapshot, facts] = await Promise.all([buildSnapshot(event, "staff"), loadHubFacts(event)]);
+    const isAdmin = hasRole(role, "admin");
+    return { snapshot, facts, isAdmin, canEditScores: isAdmin || snapshot.settings.scorersCanEdit };
+  } catch (err) {
+    console.error("[hub] fio do evento", err);
+    return null;
+  }
+}
+
+/** Preparação: o que tem data vem antes, do mais próximo ao mais distante. */
+function order(events: MyEvent[], status: MyEvent["status"]) {
+  const list = events.filter((e) => e.status === status);
+  if (status !== "draft") return list;
+  return list.sort((a, b) => (a.startsAt?.getTime() ?? Infinity) - (b.startsAt?.getTime() ?? Infinity) || b.updatedAt.getTime() - a.updatedAt.getTime());
+}
+
+export default async function HubHome({ searchParams }: { searchParams: Promise<{ evento?: string | string[] }> }) {
+  const [{ userId }, { evento }] = await Promise.all([auth(), searchParams]);
   const [me, events, prefs, templates] = await Promise.all([getIdentity(), listMyEvents(userId!), loadPrefs(userId!), loadTemplates(userId!)]);
-  const tpls = templates.map((t) => ({ id: t.id, name: t.name, type: t.type, alliance: !!t.definition.alliance }));
-  const live = events.filter((e) => e.status === "live").length;
+  const focus = pickFocus(events, typeof evento === "string" ? evento : undefined);
+  const thread = focus ? await loadFocus(focus.id) : null;
+  const create = {
+    prefs,
+    rubricGroups,
+    suggested,
+    templates: templates.map((t) => ({ id: t.id, name: t.name, type: t.type, alliance: !!t.definition.alliance })),
+  };
 
   return (
-    <main>
-      <section className="relative isolate overflow-hidden border-b border-base-300 bg-base-100 px-4 py-12 sm:px-6">
-        <AnimatedBackground />
-        <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-6">
-          <div>
-            <DisplayHeading as="h1" tag="Hub de eventos" size="md">
-              Olá, {me?.name?.split(" ")[0] ?? "organizador"}
-              <span className="text-primary">.</span>
-            </DisplayHeading>
-            <p className="mt-3 max-w-xl text-base-content/65">
-              Seus eventos e os eventos em que você foi convidado para ajudar.{" "}
-              {live > 0 && (
-                <span className="font-semibold text-primary">
-                  {live} ao vivo agora.
-                </span>
-              )}
-            </p>
-          </div>
-          <CreateEventButton big prefs={prefs} templates={tpls} />
-        </div>
-      </section>
+    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="stage-display text-3xl sm:text-4xl">Olá, {me?.name?.split(" ")[0] ?? "organizador"}</h1>
+        {events.length > 0 && <CreateEventButton quiet={!!thread} {...create} />}
+      </div>
 
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        {events.length === 0 ? (
+      {events.length === 0 && (
+        <div className="mt-8">
           <EmptyState
             icon={<Radio size={22} />}
             title="Nenhum evento ainda"
-            text="Crie seu primeiro evento ao vivo. Você pode testar à vontade em modo preparação e zerar as notas depois."
+            text="Crie o primeiro. Dá para testar à vontade na preparação e zerar as notas depois."
           >
-            <CreateEventButton prefs={prefs} templates={tpls} />
+            <CreateEventButton {...create} />
           </EmptyState>
-        ) : (
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {events.map((e) => {
-              const [bg, accent, text] = e.theme.colors;
-              return (
-                <li key={e.id} className="relative">
-                  <Link
-                    href={`/hub/${e.id}`}
-                    className="group block overflow-hidden rounded-tl-[1.5rem] rounded-br-[1.5rem] rounded-tr-md rounded-bl-md border border-base-300 bg-base-100 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[0_12px_30px_-18px_color-mix(in_oklab,var(--color-base-content)_45%,transparent)] focus-visible:outline-2 focus-visible:outline-primary"
-                  >
-                    <div className="relative h-28 overflow-hidden" style={{ background: bg, color: text }}>
-                      {e.theme.background && !e.theme.background.endsWith(".mp4") && (
-                        <div className="absolute inset-0 bg-cover bg-center opacity-50" style={{ backgroundImage: `url(${backgroundSrc(e.theme.background)})` }} />
-                      )}
-                      <div aria-hidden className="absolute -right-6 -top-6 size-24 rotate-12 rounded-tl-2xl rounded-br-2xl" style={{ background: accent }} />
-                      <div className="relative flex h-full flex-col justify-end p-4">
-                        <p className="font-mono text-[10px] font-bold tracking-[0.2em] opacity-70">
-                          {formatLabel(e).kind.toUpperCase()} · {formatLabel(e).name.toUpperCase()}
-                        </p>
-                        <p className="truncate text-xl font-black">{e.name}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3 px-4 py-3 text-sm">
-                      <StatusPill status={e.status} />
-                      <span className="inline-flex items-center gap-1 text-base-content/60">
-                        <Users size={14} /> {e.teams}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-base-content/60">
-                        <Trophy size={14} /> {e.scores}
-                      </span>
-                      <span className="ml-auto font-mono text-[10px] tracking-wider text-base-content/45">
-                        {ROLE_LABEL[e.role]}
-                      </span>
-                      <ArrowUpRight size={16} className="text-base-content/30 transition group-hover:text-primary" />
-                    </div>
-                  </Link>
-                  {e.role !== "scorer" && <DuplicateEventButton eventId={e.id} name={e.name} className="absolute right-3 top-3" />}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        </div>
+      )}
 
-        <p className="mt-10 flex items-center gap-2 text-xs text-base-content/50">
-          <CalendarClock size={14} />
-          Convidaram você com outro e-mail? Peça para convidarem o e-mail da sua conta RoboStage.
-        </p>
-      </section>
+      {focus && thread && (
+        <div className="mt-6">
+          <LiveThreadView
+            key={`${focus.id}:${focus.status}`}
+            initial={thread.snapshot}
+            facts={thread.facts}
+            isAdmin={thread.isAdmin}
+            canEditScores={thread.canEditScores}
+            heading={
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="min-w-0 flex-1 basis-56">
+                  <p className="truncate text-lg font-black tracking-tight">{focus.name}</p>
+                  <EventWhen
+                    startsAt={focus.startsAt?.toISOString() ?? null}
+                    location={focus.location}
+                    relative={focus.status === "draft"}
+                    className="text-[13px]"
+                  />
+                </div>
+                <StatusPill status={focus.status} />
+                <Link href={`/hub/${focus.id}`} className={toolLinkClass("outline", "md")}>
+                  Abrir evento <ArrowRight size={15} />
+                </Link>
+              </div>
+            }
+          />
+        </div>
+      )}
+
+      {SECTIONS.map(({ status, title, action }) => {
+        const list = order(events, status);
+        if (!list.length) return null;
+        return (
+          <section key={status} aria-labelledby={`sec-${status}`} className="mt-8">
+            <h2 id={`sec-${status}`} className="text-lg font-black tracking-tight">
+              {title} <span className="font-mono text-sm font-medium text-base-content/60">{list.length}</span>
+            </h2>
+            <ul className="mt-3 divide-y divide-base-300 rounded-tl-2xl rounded-br-2xl rounded-tr-md rounded-bl-md border border-base-300 bg-base-100">
+              {list.map((e) => (
+                <EventRow key={e.id} e={e} action={action} focused={e.id === focus?.id && !!thread} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+
+      <p className="mt-10 flex items-center gap-2 text-xs text-base-content/60">
+        <CalendarClock size={14} aria-hidden />
+        Convidaram você com outro e-mail? Peça para convidarem o e-mail da sua conta RoboStage.
+      </p>
     </main>
+  );
+}
+
+function EventRow({ e, action, focused }: { e: MyEvent; action: string; focused: boolean }) {
+  const label = formatLabel(e);
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 lg:grid lg:grid-cols-[0.75rem_minmax(0,1fr)_11rem_4.5rem_4.5rem_22rem]">
+      <span
+        aria-hidden
+        className="hidden h-10 w-3 shrink-0 rounded-tl-md rounded-br-md sm:block"
+        style={{ background: `linear-gradient(${e.theme.colors[1]} 45%, ${e.theme.colors[0]} 45%)` }}
+      />
+      <div className="min-w-0 flex-1 basis-60">
+        <Link href={`/hub/${e.id}`} className="block truncate font-bold hover:text-primary">
+          {e.name}
+        </Link>
+        <p className="mt-0.5 flex flex-wrap gap-x-3 text-[13px] text-base-content/65">
+          <span>
+            {label.kind}, {label.name}
+          </span>
+          <EventWhen startsAt={e.startsAt?.toISOString() ?? null} location={e.location} />
+        </p>
+      </div>
+      <p className="text-[13px] text-base-content/65">
+        {plural(e.teams, "equipe", "equipes")}
+        {e.status !== "draft" && `, ${plural(e.scores, "resultado", "resultados")}`}
+        {e.pending > 0 && <span className="block font-semibold text-base-content">{plural(e.pending, "espera aprovação", "esperam aprovação")}</span>}
+      </p>
+      <p className="text-[13px] text-base-content/65">{ROLE_LABEL[e.role]}</p>
+      <p className="font-mono text-sm font-bold tracking-wider max-lg:empty:hidden">{e.code}</p>
+      <div className="flex flex-wrap items-center justify-end gap-1 max-sm:w-full max-sm:justify-between">
+        {e.role !== "scorer" && <DuplicateEventButton eventId={e.id} name={e.name} />}
+        {focused ? (
+          <span className="inline-flex h-9 items-center px-3.5 text-[13px] text-base-content/60">No topo</span>
+        ) : (
+          <Link href={`/hub?evento=${e.id}`} className={toolLinkClass("ghost", "md")} aria-label={`Mostrar ${e.name} no topo`}>
+            Ver no topo
+          </Link>
+        )}
+        <Link href={`/hub/${e.id}`} className={toolLinkClass("outline", "md")} aria-label={`${action}: ${e.name}`}>
+          {action}
+        </Link>
+      </div>
+    </li>
   );
 }

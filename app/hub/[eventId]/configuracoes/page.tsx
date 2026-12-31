@@ -30,7 +30,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ event
 
   return (
     <EventSettingsForm
-      event={{ id: event.id, name: event.name, season: event.season, format: event.format, challengeName: event.challenge?.name ?? null }}
+      event={{ id: event.id, name: event.name, season: event.season, format: event.format, challengeName: event.challenge?.name ?? null, startsAt: event.startsAt?.toISOString() ?? null, location: event.location }}
       rounds={roundRows.map(({ meta, ...r }) => ({ ...r, arena: meta?.arenaId ? (event.league?.arenas.find((a) => a.id === meta.arenaId)?.name ?? null) : null }))}
       settings={toLiveSettings(settings, event.challenge?.scoring.direction ?? "higher")}
       teamCount={teamCount}

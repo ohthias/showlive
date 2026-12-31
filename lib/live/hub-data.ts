@@ -4,7 +4,7 @@ import { cache } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { notFound, redirect } from "next/navigation";
 import { getDb } from "@/db/client";
-import { accessCodes, challengeTemplates, eventMembers, events, scores, teams, userPreferences } from "@/db/schema";
+import { accessCodes, challengeTemplates, eventMembers, events, matches, scores, teams, userPreferences } from "@/db/schema";
 import { safeBackground } from "./themes";
 import { mergePrefs } from "../auth/prefs";
 import { AccessError, requireEventRole, type MemberRole } from "../auth/access";
@@ -22,6 +22,9 @@ export async function listMyEvents(userId: string) {
       format: events.format,
       challenge: events.challenge,
       updatedAt: events.updatedAt,
+      startsAt: events.startsAt,
+      location: events.location,
+      robostageEventId: events.robostageEventId,
       role: eventMembers.role,
     })
     .from(eventMembers)
@@ -31,22 +34,45 @@ export async function listMyEvents(userId: string) {
 
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
-  const [teamCounts, scoreCounts] = await Promise.all([
+  const [teamCounts, scoreCounts, matchCounts] = await Promise.all([
     db
       .select({ eventId: teams.eventId, n: sql<number>`count(*)::int` })
       .from(teams)
       .where(inArray(teams.eventId, ids))
       .groupBy(teams.eventId),
     db
-      .select({ eventId: scores.eventId, n: sql<number>`count(*)::int` })
+      .select({
+        eventId: scores.eventId,
+        n: sql<number>`count(*)::int`,
+        pending: sql<number>`(count(*) filter (where ${scores.status} = 'pending'))::int`,
+      })
       .from(scores)
       .where(inArray(scores.eventId, ids))
       .groupBy(scores.eventId),
+    // Alianças: o resultado está nas partidas.
+    db
+      .select({
+        eventId: matches.eventId,
+        n: sql<number>`(count(*) filter (where ${matches.status} <> 'scheduled'))::int`,
+        pending: sql<number>`(count(*) filter (where ${matches.status} = 'pending'))::int`,
+      })
+      .from(matches)
+      .where(inArray(matches.eventId, ids))
+      .groupBy(matches.eventId),
   ]);
   const tc = new Map(teamCounts.map((r) => [r.eventId, r.n]));
-  const sc = new Map(scoreCounts.map((r) => [r.eventId, r.n]));
-  return rows.map((r) => ({ ...r, theme: { ...r.theme, background: safeBackground(r.theme.background) }, teams: tc.get(r.id) ?? 0, scores: sc.get(r.id) ?? 0 }));
+  const sc = new Map([...scoreCounts, ...matchCounts].map((r) => [r.eventId, r]));
+  return rows.map((r) => ({
+    ...r,
+    theme: { ...r.theme, background: safeBackground(r.theme.background) },
+    teams: tc.get(r.id) ?? 0,
+    /** Resultados lançados, incluindo os que esperam aprovação (`pending`). */
+    scores: sc.get(r.id)?.n ?? 0,
+    pending: sc.get(r.id)?.pending ?? 0,
+  }));
 }
+
+export type MyEvent = Awaited<ReturnType<typeof listMyEvents>>[number];
 
 /** Carrega o evento para as páginas do hub (memoizado por requisição). */
 export const loadHubEvent = cache(async (eventId: string, min: MemberRole = "scorer") => {

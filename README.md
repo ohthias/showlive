@@ -276,6 +276,28 @@ ficha. Funciona em preparação e ao vivo; desativar troca o endereço.
 Instalação: `node rubricas.instalar.mjs` na raiz e depois a migração
 `drizzle/0015_rubric_links.sql`.
 
+## Hub: fio, funções e criação
+
+O Hub responde "o que precisa de mim agora?" com o modelo da Bancada do RoboStage.
+
+- **O fio** (`lib/hub/thread.ts`, puro) muda com a fase: o que falta para ir ao
+  vivo, o ciclo "Agora" e o fechamento. Só uma etapa fica na vez. O que impede
+  ir ao vivo é uma regra só (`lib/hub/readiness.ts`), usada pelo fio e por
+  `setEventStatus`.
+- **Funções** (`lib/hub/functions.ts`): Conduzir, Apurar, Transmitir e Avaliar
+  ligam e desligam blocos do painel. Ficam em `user_preferences.prefs`, por
+  cargo, e **não mudam permissão**.
+- **Blocos** (`components/hub/blocks/`): leem o mesmo snapshot ao vivo. Só
+  Avaliação busca à parte, porque nunca entra no snapshot.
+- **Criação** (`lib/events/create.ts`): formato, data, local, equipes, mesas,
+  visual, rubricas, salas, aprovação e mata-mata. O Hub e a API usam a mesma
+  função.
+- **API** `GET` e `POST /api/v1/events`: chamada pelo servidor do RoboStage com o
+  token do Clerk em `Authorization: Bearer`. Contrato em `lib/api/events.ts`.
+
+Instalação: `node hub.instalar.mjs` na raiz e depois a migração
+`drizzle/0017_event_details.sql`.
+
 ## Resumo pós-evento
 
 `/hub/:id/resumo` (admins) mostra um ponto alto e um baixo de cada quesito:

@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { ArrowLeft, ClipboardCheck, KeyRound, Tv } from "lucide-react";
 import { CopyChip } from "@/components/hub/CopyChip";
+import { EventDock } from "@/components/hub/EventDock";
+import { EventWhen } from "@/components/hub/EventWhen";
 import { EventNav } from "@/components/hub/EventNav";
 import { StatusSwitch } from "@/components/hub/StatusSwitch";
 import { HelpWatcher } from "@/components/help/HelpWatcher";
 import { Kicker } from "@/components/stage";
 import { toolLinkClass } from "@/components/ui/tool";
 import { hasRole } from "@/lib/auth/access";
-import { loadHubEvent } from "@/lib/live/hub-data";
+import { activeFunctions } from "@/lib/hub/functions";
+import { loadHubEvent, loadPrefs } from "@/lib/live/hub-data";
 import { formatLabel } from "@/lib/competition/event-format";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
@@ -28,10 +31,12 @@ export default async function EventLayout({
   params: Promise<{ eventId: string }>;
 }) {
   const { eventId } = await params;
-  const { event, role } = await loadHubEvent(eventId);
+  const { event, role, userId } = await loadHubEvent(eventId);
   const isAdmin = hasRole(role, "admin");
   const site = process.env.NEXT_PUBLIC_SHOWLIVE_URL ?? "";
   const label = formatLabel(event);
+  // Só a barra do celular usa, e ela só existe ao vivo.
+  const transmits = event.status === "live" && isAdmin && activeFunctions(role, (await loadPrefs(userId)).hubFunctions, false).includes("transmitir");
   const canEditScores = isAdmin || (role === "scorer" && (await scorersCanEdit(event.id)));
 
   return (
@@ -46,6 +51,7 @@ export default async function EventLayout({
             {label.kind} · {label.name}
           </Kicker>
           <h1 className="stage-display mt-1 line-clamp-2 break-words text-2xl sm:text-4xl">{event.name}</h1>
+          <EventWhen startsAt={event.startsAt?.toISOString() ?? null} location={event.location} relative={event.status === "draft"} className="mt-1.5 text-sm" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusSwitch eventId={event.id} status={event.status} disabled={!isAdmin} />
@@ -85,6 +91,7 @@ export default async function EventLayout({
           {children}
         </div>
       </div>
+      {event.status === "live" && event.code && <EventDock eventId={event.id} format={event.format} canEditScores={canEditScores} isAdmin={isAdmin} transmits={transmits} code={event.code} />}
     </div>
   );
 }

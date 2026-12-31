@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Check, Eraser, Pencil, Plus, Save, Swords, Trash2, TriangleAlert, Users, X } from "lucide-react";
@@ -11,6 +11,8 @@ import { cornerBtn, Panel } from "@/components/ui/brand";
 import { useConfirm } from "@/components/ui/Confirm";
 import { useToast } from "@/components/ui/Toast";
 import type { LiveSettings } from "@/lib/live/live-types";
+import { EVENT_LIMITS } from "@/lib/events/input";
+import { fromLocalInput, toLocalInput } from "@/components/judging/shared";
 import { SEASONS } from "@/lib/competition/seasons";
 import { SettingToggle } from "./SettingToggle";
 import { VolunteerAdminSettings } from "./VolunteerAdminSettings";
@@ -24,7 +26,7 @@ export function EventSettingsForm({
   teamCount,
   isOwner,
 }: {
-  event: { id: string; name: string; season: string; format: "fll" | "custom" | "fll_fe" | "obr" | "alliance"; challengeName: string | null };
+  event: { id: string; name: string; season: string; format: "fll" | "custom" | "fll_fe" | "obr" | "alliance"; challengeName: string | null; startsAt: string | null; location: string | null };
   rounds: Round[];
   settings: LiveSettings;
   teamCount: number;
@@ -32,6 +34,10 @@ export function EventSettingsForm({
 }) {
   const [name, setName] = useState(event.name);
   const [season, setSeason] = useState(event.season);
+  const [startsAt, setStartsAt] = useState("");
+  const [location, setLocation] = useState(event.location ?? "");
+  // A data vira horário local só no navegador (o servidor roda em UTC).
+  useEffect(() => setStartsAt(toLocalInput(event.startsAt)), [event.startsAt]);
   const [newRound, setNewRound] = useState("");
   const [pending, start] = useTransition();
   const { addToast } = useToast();
@@ -59,8 +65,8 @@ export function EventSettingsForm({
             <button
               type="button"
               className={`btn btn-sm btn-primary ${cornerBtn}`}
-              disabled={pending || (name === event.name && season === event.season)}
-              onClick={() => act(() => updateEventBasics(event.id, { name, season }), "Salvo.")}
+              disabled={pending || (name === event.name && season === event.season && location === (event.location ?? "") && startsAt === toLocalInput(event.startsAt))}
+              onClick={() => act(() => updateEventBasics(event.id, { name, season, startsAt: fromLocalInput(startsAt), location }), "Salvo.")}
             >
               <Save size={14} /> Salvar
             </button>
@@ -70,6 +76,16 @@ export function EventSettingsForm({
             <span className="text-sm font-medium">Nome</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className="input input-bordered mt-1 w-full" />
           </label>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-sm font-medium">Data e hora</span>
+              <input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className="input input-bordered mt-1 w-full" />
+            </label>
+            <label className="block">
+              <span className="text-sm font-medium">Local</span>
+              <input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={EVENT_LIMITS.location} placeholder="Ex.: Ginásio do SESI" className="input input-bordered mt-1 w-full" />
+            </label>
+          </div>
           {event.format === "obr" || event.format === "fll_fe" ? (
             <div className="mt-4 rounded-tl-xl rounded-br-xl bg-base-200/70 px-4 py-3 text-sm">
               <p className="font-medium">{event.format === "obr" ? "OBR Resgate — regras oficiais" : "FLL Future Edition — regras oficiais"}</p>
