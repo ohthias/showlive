@@ -9,6 +9,7 @@ import type { MobileConfig } from "@/lib/live/mobile";
 import type { AwardsCursor, AwardsDeck } from "@/lib/awards/awards";
 import type { BreakScope, ItemType, Kind, LogChanges, Person, ScheduleConfig, StoredStatus } from "@/lib/schedule/types";
 import type { PublicSchedule } from "@/lib/schedule/public";
+import type { SpeechKind, SpeechPrint } from "@/lib/speeches/speech";
 import type { EvaluationComments, EvaluationFeedback, EvaluationScores, RubricDefinition } from "@/lib/judging/rubric-types";
 import {
   bigint,
@@ -675,3 +676,53 @@ export const scheduleLog = pgTable(
 
 export type EventScheduleRow = typeof eventSchedule.$inferSelect;
 export type ScheduleItemRow = typeof scheduleItems.$inferSelect;
+
+/* ---------------------------------------------------------- discursos */
+
+/** Impressão e o link com todos os discursos liberados do evento. */
+export const eventSpeechSettings = pgTable(
+  "event_speech_settings",
+  {
+    eventId: uuid("event_id")
+      .primaryKey()
+      .references(() => events.id, { onDelete: "cascade" }),
+    /** /discurso/SLUG: abre a lista de todos os discursos do evento. */
+    slug: text("slug").notNull(),
+    shared: boolean("shared").notNull().default(false),
+    print: jsonb("print").$type<Partial<SpeechPrint>>().notNull().default(sql`'{}'::jsonb`),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("event_speech_settings_slug_unique").on(t.slug)],
+);
+
+/**
+ * Discursos. `winner` é sigiloso: só sai do hub com `reveal` ligado
+ * (lib/speeches/speech.ts → readySpeech). Sem gatilho de revisão: nada daqui
+ * chega ao telão.
+ */
+export const speeches = pgTable(
+  "speeches",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
+    kind: text("kind").$type<SpeechKind>().notNull(),
+    title: text("title").notNull(),
+    award: text("award").notNull().default(""),
+    speaker: text("speaker").notNull().default(""),
+    winner: text("winner").notNull().default(""),
+    reveal: boolean("reveal").notNull().default(false),
+    tip: text("tip").notNull().default(""),
+    body: text("body").notNull().default(""),
+    /** /discurso/SLUG: link só deste discurso. */
+    slug: text("slug").notNull(),
+    shared: boolean("shared").notNull().default(false),
+    version: integer("version").notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [unique("speeches_slug_unique").on(t.slug), index("speeches_event_idx").on(t.eventId, t.position)],
+);
+
+export type SpeechRow = typeof speeches.$inferSelect;

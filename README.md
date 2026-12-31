@@ -216,6 +216,31 @@ público, mantenha `tests/schedule.test.ts` passando.
 Instalação: `node cronograma.instalar.mjs` na raiz e depois a migração
 `drizzle/0012_schedule.sql`.
 
+## Discursos
+
+`/hub/:id/discursos` (só admins) escreve os discursos do evento, gerais ou de
+um prêmio, para imprimir em A5 ou abrir por link.
+
+- **Modelos:** abertura, orientações, agradecimentos, encerramento e um texto
+  por prêmio da FLL, da FTC, do pódio e das rubricas e desafios extras do
+  evento, em tom animado ou formal (`lib/speeches/templates.ts`).
+- **Texto:** variáveis (`{evento}`, `{equipes}`, `{premio}`, `{vencedora}`…),
+  `**negrito**` e orientações de cena entre colchetes. Mostra o tempo de fala.
+- **Impressão:** A5 com arte no verso (seis desenhos próprios nas cores do
+  evento, ou uma imagem por link), uma por folha ou duas por A4 para cortar. O
+  texto longo continua em outra folha.
+- **Link** (`/discurso/LINK`): um por discurso e um com todos os liberados.
+  Abre sem conta, com letra ajustável, tela acesa e rolagem no ritmo da fala.
+  Desativar troca o endereço.
+
+**Sigilo:** a vencedora só sai do hub com "Mostrar a vencedora" ligado. Sem
+isso, `readySpeech` a troca por "leia o nome no envelope", mesmo se o nome foi
+digitado no meio do texto. Ao mexer nisso, mantenha `tests/speeches.test.ts`
+passando.
+
+Instalação: `node discursos.instalar.mjs` na raiz e depois a migração
+`drizzle/0013_speeches.sql`.
+
 ## Estilo do telão
 
 Em **Creator → Visual**, com prévia ao vivo do rascunho (a prévia muda
