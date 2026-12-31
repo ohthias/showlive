@@ -1,19 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   ArrowRight,
   Blocks,
-  Check,
+  CheckCircle2,
+  ChevronDown,
+  Flag,
+  Info,
   LayoutTemplate,
   ListChecks,
-  Map,
+  MapPin,
   Minus,
   Plus,
-  Radio,
   Ruler,
   Scale,
   Sparkles,
@@ -22,610 +22,631 @@ import {
   Trophy,
 } from "lucide-react";
 import { createEvent } from "@/app/actions/events";
+import { createEventTemplate } from "@/app/actions/templates";
 import { fromLocalInput } from "@/components/judging/shared";
+import { ChipGroup, DialogNote, Field, FieldGroup, FormDialog, OptionCard, ToggleRow } from "@/components/stage/core/FormDialog";
 import { cornerBtn } from "@/components/ui/brand";
-import { ToolButton, ToolDialog } from "@/components/stage";
 import { useToast } from "@/components/ui/Toast";
+import { arrowNav } from "@/lib/a11y/keyboard";
+import { ALLIANCE_PRESETS } from "@/lib/competition/alliance-presets";
 import { CHALLENGE_PRESETS, CHALLENGE_TYPES, type ChallengeType } from "@/lib/competition/challenge";
 import { SEASONS } from "@/lib/competition/seasons";
-import { ALLIANCE_PRESETS } from "@/lib/competition/alliance-presets";
 import { MAX_TEAMS, parseTeamList } from "@/lib/competition/team-list";
-import { EVENT_LIMITS, type CreateEventInput, type PlayoffChoice } from "@/lib/events/input";
+import { EVENT_LIMITS, type CreateEventInput, type EventFormat, type PlayoffChoice } from "@/lib/events/input";
+import { templateFacts } from "@/lib/events/template-facts";
+import type { CreateOptions } from "@/lib/hub/create-options";
 import { plural } from "@/lib/hub/thread";
 import { THEME_PRESETS } from "@/lib/live/themes";
-import type { UserPrefs } from "@/lib/auth/prefs";
 
-type Tpl = { id: string; name: string; type: string; alliance?: boolean };
 type Source = NonNullable<CreateEventInput["source"]>;
-/** Só o que a escolha precisa: as rubricas inteiras ficam no servidor. */
-export type RubricGroupOption = { id: string; label: string; rubrics: string[] };
-const ICON = { missions: ListChecks, time: Timer, judged: Scale, measure: Ruler } as const;
+type SourceTab = "preset" | "template" | "blank";
 
-const STEPS = ["Formato", "Quando e onde", "Equipes", "Regras e avaliação"] as const;
-/** Grupo de rubricas sugerido por formato (lib/judging/rubric-presets → suggestedPresetGroup). */
-export type Suggested = Record<CreateEventInput["format"], string>;
+const TYPE_ICON = { missions: ListChecks, time: Timer, judged: Scale, measure: Ruler } as const;
+const FORMATS: { id: EventFormat; label: string; description: string; icon: ReactNode }[] = [
+  { id: "fll", label: "FLL Challenge", description: "Missões oficiais da temporada, com a súmula da FIRST.", icon: <Trophy size={18} /> },
+  { id: "fll_fe", label: "FLL Future Edition", description: "Cartões de penalidade e missões agrupadas.", icon: <Blocks size={18} /> },
+  { id: "obr", label: "OBR Resgate", description: "3 arenas, soma das 2 maiores notas e desempate por tempo.", icon: <Flag size={18} /> },
+  { id: "alliance", label: "Alianças", description: "FTC e similares: partidas vermelha × azul ou cooperativas.", icon: <Swords size={18} /> },
+  { id: "custom", label: "Personalizado", description: "Seu próprio desafio: missões, tempo, avaliação ou medida.", icon: <Sparkles size={18} /> },
+];
+const PLAYOFFS: { value: PlayoffChoice; label: string }[] = [
+  { value: "off", label: "Sem mata-mata" },
+  { value: "final", label: "Final direta" },
+  { value: "semifinal", label: "Semifinal e final" },
+];
 
+/**
+ * "Novo evento", no desenho da janela que o RoboStage usa no painel: uma
+ * página só, com o essencial aberto e o resto em blocos que mostram a escolha
+ * atual. Com `mode="template"`, guarda um template em vez de criar o evento.
+ */
 export function CreateEventButton({
-  big = false,
-  quiet = false,
   prefs,
-  templates = [],
-  rubricGroups = [],
+  templates,
+  rubricGroups,
   suggested,
-}: {
-  big?: boolean;
+  rubricTemplates,
+  eventTemplates,
+  mode = "event",
+  quiet = false,
+  label,
+  startWith,
+}: CreateOptions & {
+  mode?: "event" | "template";
   /** Já há eventos: o botão principal da página é o do fio. */
   quiet?: boolean;
-  prefs?: UserPrefs;
-  templates?: Tpl[];
-  rubricGroups?: RubricGroupOption[];
-  suggested?: Suggested;
+  label?: string;
+  /** Abre a janela ao carregar: id de um template, ou "" para começar do zero. */
+  startWith?: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const making = mode === "event";
   const router = useRouter();
   const { addToast } = useToast();
-  const [step, setStep] = useState(0);
+  const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
+  const [error, setError] = useState("");
+  const [created, setCreated] = useState<{ id: string; format: EventFormat; name: string } | null>(null);
 
-  // 1. Formato
+  // Essencial
   const [name, setName] = useState("");
-  const [format, setFormat] = useState<CreateEventInput["format"]>(prefs?.defaultFormat ?? "fll");
-  const [season, setSeason] = useState<string>(prefs?.defaultSeason ?? SEASONS[0].id);
+  const [templateId, setTemplateId] = useState<string | null>(null);
+  const [format, setFormat] = useState<EventFormat>(prefs.defaultFormat);
+  const [season, setSeason] = useState<string>(SEASONS.some((s) => s.id === prefs.defaultSeason) ? prefs.defaultSeason : SEASONS[0].id);
   const customTemplates = templates.filter((t) => !t.alliance);
   const allianceTemplates = templates.filter((t) => t.alliance);
-  const [source, setSource] = useState<Source>(
-    customTemplates[0] ? { kind: "template", id: customTemplates[0].id } : { kind: "preset", id: CHALLENGE_PRESETS[0].id },
-  );
+  const [sourceTab, setSourceTab] = useState<SourceTab>(customTemplates.length ? "template" : "preset");
+  const [source, setSource] = useState<Source>(customTemplates[0] ? { kind: "template", id: customTemplates[0].id } : { kind: "preset", id: CHALLENGE_PRESETS[0].id });
   const [allianceSource, setAllianceSource] = useState<Source>({ kind: "alliance-preset", id: ALLIANCE_PRESETS[0].id });
-
-  // 2. Quando e onde
   const [when, setWhen] = useState("");
-  const [location, setLocation] = useState("");
-  const [rounds, setRounds] = useState(prefs?.defaultRounds ?? 3);
-  const [mesas, setMesas] = useState(prefs?.defaultMesaCount ?? 1);
-  const [themeId, setThemeId] = useState("");
+  const [location, setLocation] = useState(prefs.defaultLocation);
+  const [rounds, setRounds] = useState(prefs.defaultRounds);
+  const [mesas, setMesas] = useState(prefs.defaultMesaCount);
 
-  // 3. Equipes
+  // Blocos
   const [teamsText, setTeamsText] = useState("");
   const [registration, setRegistration] = useState(false);
   const [maxTeams, setMaxTeams] = useState("");
-  const list = useMemo(() => parseTeamList(teamsText), [teamsText]);
-
-  // 4. Regras e avaliação
-  const [requireApproval, setRequireApproval] = useState(false);
-  const [hideScores, setHideScores] = useState(prefs?.defaultHideScores ?? false);
-  const [playoffs, setPlayoffs] = useState<PlayoffChoice>("off");
   const [judging, setJudging] = useState(false);
-  const [rubricGroup, setRubricGroup] = useState("");
+  const [rubricGroup, setRubricGroup] = useState<string | null>(null);
+  const [ownRubrics, setOwnRubrics] = useState<string[]>([]);
   const [rooms, setRooms] = useState(1);
-  const group = rubricGroups.find((g) => g.id === (rubricGroup || suggested?.[format])) ?? rubricGroups[0];
+  const [requireApproval, setRequireApproval] = useState(prefs.defaultRequireApproval);
+  const [hideScores, setHideScores] = useState(prefs.defaultHideScores);
+  const [playoffs, setPlayoffs] = useState<PlayoffChoice>(prefs.defaultPlayoffs);
+  const [themeId, setThemeId] = useState("");
 
-  const isSel = (s: Source) => JSON.stringify(s) === JSON.stringify(source);
-  const pick = (s: Source, label?: string) => {
-    setSource(s);
-    if (label && !name.trim()) setName(label);
-  };
-
+  const list = useMemo(() => parseTeamList(teamsText), [teamsText]);
+  const template = making ? eventTemplates.find((t) => t.id === templateId) : undefined;
+  // null = ainda não escolheu: vale o sugerido para o formato. "" = nenhum modelo pronto.
+  const groupId = rubricGroup ?? suggested[format];
+  const group = rubricGroups.find((g) => g.id === groupId);
+  const rubricCount = (group?.rubrics.length ?? 0) + ownRubrics.length;
   const nameOk = name.trim().length >= 3;
   const tooMany = list.teams.length > MAX_TEAMS;
-  const last = step === STEPS.length - 1;
 
-  const reset = () => {
-    setStep(0);
-    setName("");
-    setWhen("");
-    setLocation("");
-    setTeamsText("");
-    setRegistration(false);
-    setMaxTeams("");
+  const applyTemplate = (id: string | null) => {
+    const t = eventTemplates.find((x) => x.id === id);
+    setTemplateId(t?.id ?? null);
+    setLocation(t ? (t.location ?? "") : prefs.defaultLocation);
+    setMaxTeams(t?.maxTeams ? String(t.maxTeams) : "");
     setThemeId("");
-    setPlayoffs("off");
-    setRequireApproval(false);
-    setJudging(false);
-    setRubricGroup("");
   };
 
-  const create = () =>
+  const reset = () => {
+    setName("");
+    setWhen("");
+    setTeamsText("");
+    setRegistration(false);
+    setJudging(false);
+    setRubricGroup(null);
+    setOwnRubrics([]);
+    setError("");
+    setCreated(null);
+    applyTemplate(prefs.defaultEventTemplate || null);
+  };
+  const show = (id?: string) => {
+    if (created) reset();
+    if (id !== undefined) applyTemplate(id || null);
+    // Só na primeira vez: fechar a janela sem criar não apaga o que foi preenchido.
+    else if (!name && !templateId && making && prefs.defaultEventTemplate) applyTemplate(prefs.defaultEventTemplate);
+    setOpen(true);
+  };
+  useEffect(() => {
+    if (startWith === undefined) return;
+    show(startWith);
+    // Tira o pedido do endereço: recarregar a página não reabre a janela.
+    router.replace("/hub", { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startWith]);
+
+  const close = () => {
+    if (pending) return;
+    setOpen(false);
+    setError("");
+  };
+
+  const submit = () => {
+    if (!nameOk || tooMany || pending) return;
+    setError("");
     start(async () => {
-      const r = await createEvent({
+      const input: CreateEventInput = {
         name,
         format,
+        eventTemplateId: template?.id ?? null,
         season,
         source: format === "custom" ? source : format === "alliance" ? allianceSource : undefined,
         roundCount: rounds,
-        startsAt: fromLocalInput(when),
+        startsAt: making ? fromLocalInput(when) : null,
         location,
         mesaCount: mesas,
         themeId: themeId || undefined,
-        teamsText,
+        teamsText: making ? teamsText : "",
         requireApproval,
         hideScores,
         playoffs,
-        registration: registration ? { maxTeams: Number(maxTeams) || null } : null,
+        registration: making && registration ? { maxTeams: Number(maxTeams) || null } : null,
         rubricGroup: judging && group ? group.id : null,
+        rubricTemplateIds: judging ? ownRubrics : [],
         roomCount: rooms,
-      });
-      if (!r.ok) return addToast(r.error, "error");
-      setOpen(false);
-      reset();
-      addToast("Evento criado. O painel mostra o que falta para ir ao vivo.", "success");
-      router.push(`/hub/${r.data.id}`);
+      };
+      try {
+        if (!making) {
+          const r = await createEventTemplate(input);
+          if (!r.ok) return setError(r.error);
+          addToast("Template salvo. Ele já aparece em Novo evento.", "success");
+          setOpen(false);
+          return reset();
+        }
+        const r = await createEvent(input);
+        if (!r.ok) return setError(r.error);
+        setCreated({ id: r.data.id, format: r.data.format, name: name.trim() });
+      } catch {
+        setError("Sem conexão com o servidor. Confira a internet e veja a lista de eventos antes de tentar de novo.");
+      }
     });
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!nameOk || tooMany) return;
-    if (last) create();
-    else setStep(step + 1);
   };
 
-  const card = (active: boolean) =>
-    `cursor-pointer rounded-tl-xl rounded-br-xl border-2 p-3 text-left transition ${
-      active ? "border-primary bg-primary/5" : "border-base-300 hover:border-base-content/30"
-    }`;
-
-  const summary = [
-    list.teams.length ? plural(list.teams.length, "equipe", "equipes") : registration ? null : "sem equipes ainda",
-    registration ? `inscrições abertas${Number(maxTeams) ? ` para ${plural(Number(maxTeams), "vaga", "vagas")}` : ""}` : null,
-    format === "alliance" ? null : plural(format === "obr" ? 3 : rounds, "rodada", "rodadas"),
-    plural(mesas, "mesa", "mesas"),
-    playoffs === "off" || format === "alliance" ? null : playoffs === "final" ? "final direta" : "semifinal e final",
-    judging && group ? `${plural(group.rubrics.length, "rubrica", "rubricas")} em ${plural(rooms, "sala", "salas")}` : null,
-  ].filter(Boolean);
+  const formatMeta = FORMATS.find((f) => f.id === format)!;
+  const headline = template
+    ? `${template.formatLabel} · ${template.detail}`
+    : [formatMeta.label, format === "fll" ? SEASONS.find((s) => s.id === season)?.label : null].filter(Boolean).join(" · ");
+  const teamsValue = [
+    registration ? `inscrições abertas${Number(maxTeams) ? `, ${plural(Number(maxTeams), "vaga", "vagas")}` : ""}` : null,
+    list.teams.length ? plural(list.teams.length, "equipe", "equipes") : null,
+  ]
+    .filter(Boolean)
+    .join(" e ");
+  const rulesValue = [
+    format === "alliance" ? null : PLAYOFFS.find((p) => p.value === playoffs)?.label.toLowerCase(),
+    requireApproval ? "aprova notas" : null,
+    hideScores && format !== "alliance" ? "esconde notas" : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={`btn ${quiet ? "btn-outline" : "btn-primary"} ${big ? "btn-lg" : ""} ${cornerBtn}`}>
-        <Plus size={18} /> Novo evento
+      <button type="button" onClick={() => show()} className={`btn ${quiet ? "btn-outline" : "btn-primary"} ${cornerBtn}`}>
+        <Plus size={18} /> {label ?? (making ? "Novo evento" : "Novo template")}
       </button>
 
-      {mounted &&
-        createPortal(
-          <div data-texture="off" className="stage-tool">
-            <ToolDialog
-              open={open}
-              onClose={() => setOpen(false)}
-              size="lg"
-              title="Criar evento"
-              description="Só o nome e o formato são obrigatórios. O resto dá para mudar depois."
-              footer={
-                <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                  {step > 0 ? (
-                    <ToolButton variant="ghost" icon={<ArrowLeft />} onClick={() => setStep(step - 1)}>
-                      Voltar
-                    </ToolButton>
-                  ) : (
-                    <ToolButton variant="ghost" onClick={() => setOpen(false)}>
-                      Cancelar
-                    </ToolButton>
-                  )}
-                  <span className="flex gap-2">
-                    {!last && (
-                      <ToolButton variant="outline" onClick={create} disabled={pending || !nameOk || tooMany}>
-                        {pending && <span className="loading loading-spinner loading-xs" />} Criar agora
-                      </ToolButton>
-                    )}
-                    <ToolButton
-                      type="submit"
-                      form="create-event"
-                      variant="primary"
-                      icon={last ? <Radio /> : <ArrowRight />}
-                      disabled={pending || !nameOk || tooMany}
-                    >
-                      {last ? "Criar evento" : "Continuar"}
-                    </ToolButton>
-                  </span>
+      <FormDialog
+        open={open}
+        onClose={close}
+        eyebrow="ShowLive"
+        title={created ? "Evento criado" : making ? "Novo evento" : "Novo template de evento"}
+        description={
+          created ? undefined : (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-full" style={{ background: template?.colors[1] ?? "var(--color-primary)" }} aria-hidden />
+              {headline}
+            </span>
+          )
+        }
+        size="lg"
+        busy={pending}
+        onSubmit={created ? undefined : submit}
+        footer={
+          created ? undefined : (
+            <>
+              {error && (
+                <div className="w-full">
+                  <DialogNote tone="error">{error}</DialogNote>
                 </div>
-              }
-            >
-              <ol className="mb-4 flex gap-1.5" aria-label="Etapas da criação">
-                {STEPS.map((label, i) => (
-                  <li key={label} className="min-w-0 flex-1">
-                    <button
-                      type="button"
-                      disabled={i > 0 && !nameOk}
-                      aria-current={i === step ? "step" : undefined}
-                      onClick={() => setStep(i)}
-                      className={`flex min-h-11 w-full items-center gap-1.5 border-t-2 pt-1 text-left text-xs font-semibold disabled:cursor-not-allowed ${
-                        i <= step ? "border-primary" : "border-base-300"
-                      } ${i === step ? "text-base-content" : "text-base-content/60"}`}
-                    >
-                      {i < step && <Check size={13} aria-hidden className="shrink-0 text-primary" />}
-                      <span className={i === step ? "" : "sr-only sm:not-sr-only"}>{label}</span>
-                    </button>
-                  </li>
-                ))}
-              </ol>
-              <form id="create-event" onSubmit={submit}>
-                {step === 0 && (
-                  <div className="space-y-5 py-2">
-                    <label className="block">
-                      <span className="text-sm font-medium">Nome do evento</span>
-                      <input
-                        autoFocus
-                        required
-                        minLength={3}
-                        maxLength={80}
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Ex.: Torneio Interno 2027"
-                        className="input input-bordered mt-1 w-full"
+              )}
+              <p className="text-xs text-base-content/65 max-sm:hidden">{making ? "Só o nome é obrigatório. O resto muda depois." : "Data e equipes ficam para cada evento."}</p>
+              <div className="ml-auto flex gap-2">
+                <button type="button" className="btn btn-ghost rounded-lg" onClick={close} disabled={pending}>
+                  Cancelar
+                </button>
+                <button type="submit" className="btn btn-primary gap-2 rounded-lg" disabled={pending || !nameOk || tooMany}>
+                  {pending ? <span className="loading loading-spinner loading-sm" /> : <Plus size={16} />}
+                  {making ? "Criar evento" : "Salvar template"}
+                </button>
+              </div>
+            </>
+          )
+        }
+      >
+        {created ? (
+          <Created
+            {...created}
+            onOpen={() => {
+              setOpen(false);
+              router.push(`/hub/${created.id}`);
+            }}
+            onAgain={reset}
+          />
+        ) : (
+          <>
+            {making && eventTemplates.length > 0 && (
+              <FieldGroup legend="Começar">
+                <Tabs
+                  value={template ? "template" : "zero"}
+                  onChange={(v) => applyTemplate(v === "template" ? (eventTemplates.find((t) => t.id === prefs.defaultEventTemplate) ?? eventTemplates[0]).id : null)}
+                  tabs={[
+                    ["zero", "Do zero"],
+                    ["template", `Meus templates (${eventTemplates.length})`],
+                  ]}
+                />
+                {template && (
+                  <Options label="Template" className="mt-3 max-h-64 overflow-y-auto p-0.5">
+                    {eventTemplates.map((t) => (
+                      <OptionCard
+                        key={t.id}
+                        active={t.id === template.id}
+                        onClick={() => applyTemplate(t.id)}
+                        icon={<LayoutTemplate size={18} />}
+                        title={t.name}
+                        badge={t.formatLabel}
+                        description={t.description ?? templateFacts(t).join(", ")}
                       />
-                    </label>
+                    ))}
+                  </Options>
+                )}
+              </FieldGroup>
+            )}
 
-                    <fieldset>
-                      <legend className="text-sm font-medium">Formato</legend>
-                      <div className="mt-2 grid grid-cols-2 gap-2">
-                        <button type="button" className={card(format === "fll")} onClick={() => setFormat("fll")}>
-                          <Trophy size={18} className="text-primary" />
-                          <span className="mt-1 block font-bold">FLL Challenge</span>
-                          <span className="text-xs text-base-content/55">Missões e regras oficiais da temporada</span>
-                        </button>
-                        <button type="button" className={card(format === "fll_fe")} onClick={() => setFormat("fll_fe")}>
-                          <Blocks size={18} className="text-accent" />
-                          <span className="mt-1 block font-bold">FLL Future Edition</span>
-                          <span className="text-xs text-base-content/55">BioGlow · kits Computer Science & AI</span>
-                        </button>
-                        <button type="button" className={card(format === "obr")} onClick={() => setFormat("obr")}>
-                          <Map size={18} className="text-info" />
-                          <span className="mt-1 block font-bold">OBR Resgate</span>
-                          <span className="text-xs text-base-content/55">3 arenas, soma das 2 melhores + extras</span>
-                        </button>
-                        <button type="button" className={card(format === "custom")} onClick={() => setFormat("custom")}>
-                          <Sparkles size={18} className="text-secondary" />
-                          <span className="mt-1 block font-bold">Desafio personalizado</span>
-                          <span className="text-xs text-base-content/55">Você define tipo, objetivo, regras e pontos</span>
-                        </button>
-                        <button type="button" className={`${card(format === "alliance")} col-span-2`} onClick={() => setFormat("alliance")}>
-                          <Swords size={18} className="text-error" />
-                          <span className="mt-1 block font-bold">Alianças · FTC e similares</span>
-                          <span className="text-xs text-base-content/55">Partidas vermelha × azul ou cooperativas, RP, vitórias e desempates</span>
-                        </button>
-                      </div>
-                    </fieldset>
+            <Field label={making ? "Nome do evento" : "Nome do template"}>
+              <input
+                data-autofocus
+                required
+                minLength={3}
+                maxLength={80}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={making ? "Ex.: Torneio Regional de Robótica 2027" : "Ex.: Regional FLL com 3 mesas"}
+                className="input input-bordered w-full"
+              />
+            </Field>
 
-                    {format === "alliance" ? (
-                      <fieldset className="space-y-4">
-                        <legend className="text-sm font-medium">Modelo de partida</legend>
-                        {allianceTemplates.length > 0 && (
-                          <div>
-                            <p className="kicker mb-2 flex items-center gap-1.5">
-                              <LayoutTemplate size={12} /> Meus templates de alianças
-                            </p>
-                            <div className="grid gap-2 sm:grid-cols-2">
-                              {allianceTemplates.slice(0, 6).map((t) => {
-                                const sel = allianceSource.kind === "template" && allianceSource.id === t.id;
-                                return (
-                                  <button
-                                    key={t.id}
-                                    type="button"
-                                    className={card(sel)}
-                                    onClick={() => {
-                                      setAllianceSource({ kind: "template", id: t.id });
-                                      if (!name.trim()) setName(t.name);
-                                    }}
-                                  >
-                                    <span className="flex items-center gap-2 font-bold">
-                                      <Swords size={15} /> <span className="truncate">{t.name}</span>
-                                    </span>
-                                    <span className="text-xs text-base-content/55">Template salvo</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-                        <div className="grid gap-2 sm:grid-cols-2">
-                          {ALLIANCE_PRESETS.map((p) => {
-                            const sel = allianceSource.kind === "alliance-preset" && allianceSource.id === p.id;
-                            return (
-                              <button key={p.id} type="button" className={card(sel)} onClick={() => setAllianceSource({ kind: "alliance-preset", id: p.id })}>
-                                <span className="block font-bold">{p.label}</span>
-                                <span className="font-mono text-[10px] tracking-wider text-base-content/55">{p.short.toUpperCase()}</span>
-                                <span className="mt-1 block text-xs text-base-content/60">{p.description}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <p className="text-xs text-base-content/55">
-                          Os itens da súmula são exemplos: depois de criar, ajuste tudo no construtor (tamanho das alianças, RP, desempates, pontos) e salve
-                          como template para reutilizar.
-                        </p>
-                      </fieldset>
-                    ) : format === "obr" ? (
-                      <div className="rounded-tl-xl rounded-br-xl border border-info/30 bg-info/10 p-4 text-sm">
-                        <p className="font-bold">Como funciona a OBR Resgate aqui</p>
-                        <ul className="mt-2 list-disc space-y-1 pl-5 text-base-content/70">
-                          <li>
-                            São criadas 3 rodadas, cada uma ligada a um modelo de arena que você monta em seguida (perigos, checkpoints, Desafio Surpresa).
-                          </li>
-                          <li>
-                            Pontuação igual ao Pontuador OBR do RoboStage; classificação pela soma das 2 maiores notas e desempate pela menor soma de tempos.
-                          </li>
-                          <li>Se quiser, crie desafios extras com ranking próprio.</li>
-                        </ul>
-                      </div>
-                    ) : format === "fll_fe" ? (
-                      <div className="rounded-tl-xl rounded-br-xl border border-accent/40 bg-accent/10 p-4 text-sm">
-                        <p className="font-bold">FLL Future Edition · BioGlow</p>
-                        <p className="mt-1 text-base-content/70">
-                          Missões oficiais da Future Edition com penalidades por cartões (o 3º cartão zera a partida). Partida de 2:30.
-                        </p>
-                      </div>
-                    ) : format === "fll" ? (
-                      <fieldset>
-                        <legend className="text-sm font-medium">Temporada FLL</legend>
-                        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                          {SEASONS.map((s) => (
-                            <button key={s.id} type="button" className={card(season === s.id)} onClick={() => setSeason(s.id)}>
-                              <span className="block font-bold">{s.label}</span>
-                              <span className="font-mono text-xs text-base-content/55">{s.year}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </fieldset>
-                    ) : (
-                      <fieldset className="space-y-4">
-                        <legend className="text-sm font-medium">Desafio</legend>
-                        {customTemplates.length > 0 && (
-                          <div>
-                            <p className="kicker mb-2 flex items-center gap-1.5">
-                              <LayoutTemplate size={12} /> Meus templates
-                            </p>
-                            <div className="grid gap-2 sm:grid-cols-2">
-                              {customTemplates.slice(0, 6).map((t) => {
-                                const I = ICON[t.type as ChallengeType] ?? ListChecks;
-                                return (
-                                  <button
-                                    key={t.id}
-                                    type="button"
-                                    className={card(isSel({ kind: "template", id: t.id }))}
-                                    onClick={() => pick({ kind: "template", id: t.id })}
-                                  >
-                                    <span className="flex items-center gap-2 font-bold">
-                                      <I size={15} /> <span className="truncate">{t.name}</span>
-                                    </span>
-                                    <span className="text-xs text-base-content/55">{CHALLENGE_TYPES[t.type as ChallengeType]?.label}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-                        <div>
-                          <p className="kicker mb-2">Modelos prontos</p>
-                          <div className="grid gap-2 sm:grid-cols-2">
-                            {CHALLENGE_PRESETS.map(({ id, challenge }) => {
-                              const I = ICON[challenge.type];
-                              return (
-                                <button key={id} type="button" className={card(isSel({ kind: "preset", id }))} onClick={() => pick({ kind: "preset", id })}>
-                                  <span className="flex items-center gap-2 font-bold">
-                                    <I size={15} /> {challenge.name}
-                                  </span>
-                                  <span className="text-xs text-base-content/55">{CHALLENGE_TYPES[challenge.type].label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                        <div>
-                          <p className="kicker mb-2">Em branco</p>
-                          <div className="flex flex-wrap gap-2">
-                            {(Object.keys(CHALLENGE_TYPES) as ChallengeType[]).map((t) => {
-                              const I = ICON[t];
-                              const active = isSel({ kind: "blank", type: t });
-                              return (
-                                <button
-                                  key={t}
-                                  type="button"
-                                  onClick={() => pick({ kind: "blank", type: t })}
-                                  className={`btn btn-sm ${active ? "btn-neutral" : "btn-outline border-base-300"}`}
-                                >
-                                  <I size={14} /> {CHALLENGE_TYPES[t].label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                        <p className="text-xs text-base-content/55">Depois de criar, você ajusta tudo no construtor de desafio.</p>
-                      </fieldset>
-                    )}
-                  </div>
+            {!template && (
+              <>
+                <FieldGroup legend="Liga">
+                  <Options label="Liga">
+                    {FORMATS.map((f) => (
+                      <OptionCard key={f.id} active={format === f.id} onClick={() => setFormat(f.id)} icon={f.icon} title={f.label} description={f.description} />
+                    ))}
+                  </Options>
+                </FieldGroup>
+
+                {format === "fll" && (
+                  <FieldGroup legend="Temporada">
+                    <ChipGroup ariaLabel="Temporada" value={season} onChange={setSeason} options={SEASONS.map((s) => ({ value: s.id as string, label: s.label, meta: s.year }))} />
+                  </FieldGroup>
                 )}
 
-                {step === 1 && (
-                  <div className="space-y-5 py-2">
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <label className="block">
-                        <span className="text-sm font-medium">Data e hora de início</span>
-                        <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="input input-bordered mt-1 w-full" />
-                      </label>
-                      <label className="block">
-                        <span className="text-sm font-medium">Local</span>
-                        <input
-                          value={location}
-                          onChange={(e) => setLocation(e.target.value)}
-                          maxLength={EVENT_LIMITS.location}
-                          placeholder="Ex.: Ginásio do SESI"
-                          className="input input-bordered mt-1 w-full"
+                {format === "obr" && (
+                  <DialogNote icon={<Info size={16} />}>
+                    A OBR Resgate começa com <b>3 rodadas, uma por arena</b>, de 5 minutos, e classificação pela soma das 2 maiores notas. Você monta as arenas e os desafios extras depois de
+                    criar.
+                  </DialogNote>
+                )}
+                {format === "fll_fe" && (
+                  <DialogNote icon={<Info size={16} />}>
+                    Missões oficiais da <b>BioGlow Future Edition</b>, partida de 2:30 e penalidade por cartões: o terceiro zera a partida.
+                  </DialogNote>
+                )}
+
+                {format === "alliance" && (
+                  <FieldGroup legend="Modelo de partida" hint="Os itens da súmula são exemplos: ajuste tudo no construtor depois de criar.">
+                    <Options label="Modelo de partida">
+                      {allianceTemplates.map((t) => (
+                        <OptionCard
+                          key={t.id}
+                          active={allianceSource.kind === "template" && allianceSource.id === t.id}
+                          onClick={() => setAllianceSource({ kind: "template", id: t.id })}
+                          title={t.name}
+                          badge="Meu template"
                         />
-                      </label>
-                    </div>
-                    {format !== "obr" && format !== "alliance" && (
-                      <Counter
-                        label="Rodadas classificatórias"
-                        hint="Quantas vezes cada equipe joga."
-                        value={rounds}
-                        set={setRounds}
-                        max={EVENT_LIMITS.rounds}
-                      />
-                    )}
-                    <Counter
-                      label="Mesas de arbitragem"
-                      hint="Cada mesa ganha um código próprio quando o evento fica ao vivo."
-                      value={mesas}
-                      set={setMesas}
-                      max={EVENT_LIMITS.mesas}
+                      ))}
+                      {ALLIANCE_PRESETS.map((p) => (
+                        <OptionCard
+                          key={p.id}
+                          active={allianceSource.kind === "alliance-preset" && allianceSource.id === p.id}
+                          onClick={() => setAllianceSource({ kind: "alliance-preset", id: p.id })}
+                          title={p.label}
+                          badge={p.short}
+                          description={p.description}
+                        />
+                      ))}
+                    </Options>
+                  </FieldGroup>
+                )}
+
+                {format === "custom" && (
+                  <FieldGroup legend="Desafio" hint="Depois de criar, você ajusta tudo no construtor.">
+                    <Tabs
+                      value={sourceTab}
+                      onChange={(v) => {
+                        setSourceTab(v);
+                        setSource(
+                          v === "template" ? { kind: "template", id: customTemplates[0].id } : v === "preset" ? { kind: "preset", id: CHALLENGE_PRESETS[0].id } : { kind: "blank", type: "missions" },
+                        );
+                      }}
+                      tabs={[["preset", "Modelos prontos"], ...(customTemplates.length ? ([["template", "Meus templates"]] as [SourceTab, string][]) : []), ["blank", "Em branco"]]}
                     />
-                    <fieldset>
-                      <legend className="text-sm font-medium">Visual do telão</legend>
-                      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        <button type="button" aria-pressed={!themeId} className={card(!themeId)} onClick={() => setThemeId("")}>
-                          <span className="block font-bold">Automático</span>
-                          <span className="text-xs text-base-content/60">O das suas preferências</span>
-                        </button>
-                        {THEME_PRESETS.map((t) => (
-                          <button key={t.id} type="button" aria-pressed={themeId === t.id} className={card(themeId === t.id)} onClick={() => setThemeId(t.id)}>
-                            <span aria-hidden className="mb-1.5 flex h-6 overflow-hidden rounded-sm border border-base-300">
-                              <span className="flex-[3]" style={{ background: t.theme.colors[0] }} />
-                              <span className="flex-1" style={{ background: t.theme.colors[1] }} />
-                              <span className="flex-1" style={{ background: t.theme.colors[2] }} />
-                            </span>
-                            <span className="block font-bold">{t.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </fieldset>
-                  </div>
-                )}
-
-                {step === 2 && (
-                  <div className="space-y-3 py-2">
-                    <div className="border-y border-base-300">
-                      <Toggle
-                        label="Abrir inscrições por link"
-                        hint="As equipes se inscrevem sozinhas e você confirma cada uma no painel."
-                        on={registration}
-                        set={setRegistration}
-                      />
-                      {registration && (
-                        <label className="flex items-center justify-between gap-4 pb-3">
-                          <span className="text-sm font-medium">Vagas (em branco, sem limite)</span>
-                          <input
-                            inputMode="numeric"
-                            maxLength={3}
-                            value={maxTeams}
-                            onChange={(e) => setMaxTeams(e.target.value.replace(/\D/g, ""))}
-                            className="input input-bordered w-24 text-right font-mono"
+                    <Options label="Desafio" className="mt-3 max-h-72 overflow-y-auto p-0.5">
+                      {sourceTab === "preset" &&
+                        CHALLENGE_PRESETS.map(({ id, challenge }) => (
+                          <OptionCard
+                            key={id}
+                            active={source.kind === "preset" && source.id === id}
+                            onClick={() => setSource({ kind: "preset", id })}
+                            title={challenge.name}
+                            badge={CHALLENGE_TYPES[challenge.type].label}
+                            description={challenge.objective}
                           />
-                        </label>
-                      )}
-                    </div>
-                    <label className="block">
-                      <span className="text-sm font-medium">Já tem a lista? Cole aqui, uma equipe por linha</span>
-                      <textarea
-                        value={teamsText}
-                        onChange={(e) => setTeamsText(e.target.value)}
-                        rows={7}
-                        placeholder={"Robôs do Sertão\n12345 - Mecatrônicos\n54321; Byte Bandeirante; Escola Estadual X"}
-                        className="textarea textarea-bordered mt-1 w-full font-mono text-sm leading-6"
-                      />
-                    </label>
-                    <p role="status" className={`text-xs ${tooMany ? "font-semibold text-error" : "text-base-content/65"}`}>
-                      {tooMany
-                        ? `O limite é de ${MAX_TEAMS} equipes por evento. A lista tem ${list.teams.length}.`
-                        : list.teams.length
-                          ? `${plural(list.teams.length, "equipe reconhecida", "equipes reconhecidas")}${list.skipped ? `, ${plural(list.skipped, "linha repetida ignorada", "linhas repetidas ignoradas")}` : ""}.`
-                          : "Número e escola são opcionais. Dá para colar direto de uma planilha ou deixar para depois."}
-                    </p>
-                    {list.teams.length > 0 && (
-                      <ul
-                        className="max-h-52 divide-y divide-base-300 overflow-y-auto rounded-md border border-base-300"
-                        tabIndex={0}
-                        aria-label="Equipes reconhecidas"
-                      >
-                        {list.teams.map((t) => (
-                          <li key={t.name.toLowerCase()} className="flex items-baseline gap-3 px-3 py-1.5 text-sm">
-                            <span className="w-14 shrink-0 font-mono text-xs text-base-content/60">{t.number ?? ""}</span>
-                            <span className="min-w-0 flex-1 truncate font-medium">{t.name}</span>
-                            <span className="min-w-0 max-w-[45%] truncate text-xs text-base-content/60">{t.organization}</span>
-                          </li>
                         ))}
-                      </ul>
-                    )}
-                  </div>
+                      {sourceTab === "template" &&
+                        customTemplates.map((t) => (
+                          <OptionCard
+                            key={t.id}
+                            active={source.kind === "template" && source.id === t.id}
+                            onClick={() => setSource({ kind: "template", id: t.id })}
+                            title={t.name}
+                            badge={CHALLENGE_TYPES[t.type as ChallengeType]?.label}
+                          />
+                        ))}
+                      {sourceTab === "blank" &&
+                        (Object.keys(CHALLENGE_TYPES) as ChallengeType[]).map((t) => {
+                          const Icon = TYPE_ICON[t];
+                          return (
+                            <OptionCard
+                              key={t}
+                              active={source.kind === "blank" && source.type === t}
+                              onClick={() => setSource({ kind: "blank", type: t })}
+                              icon={<Icon size={18} />}
+                              title={CHALLENGE_TYPES[t].label}
+                              description={CHALLENGE_TYPES[t].short}
+                            />
+                          );
+                        })}
+                    </Options>
+                  </FieldGroup>
                 )}
+              </>
+            )}
 
-                {step === 3 && (
-                  <div className="space-y-5 py-2">
-                    <div className="divide-y divide-base-300 border-y border-base-300">
-                      <Toggle
-                        label="Aprovar notas antes do telão"
-                        hint="As notas das mesas esperam por você no painel. O público só vê depois."
-                        on={requireApproval}
-                        set={setRequireApproval}
-                      />
-                      {format !== "alliance" && (
-                        <Toggle
-                          label="Esconder notas até o fim da rodada"
-                          hint="O telão mostra quem já jogou, sem a pontuação."
-                          on={hideScores}
-                          set={setHideScores}
-                        />
-                      )}
-                      {rubricGroups.length > 0 && (
-                        <Toggle
-                          label="Avaliação por rubricas"
-                          hint="Cria as rubricas e as salas dos avaliadores. O resultado nunca vai ao telão."
-                          on={judging}
-                          set={setJudging}
-                        />
-                      )}
-                    </div>
-                    {judging && group && (
-                      <div className="space-y-4">
-                        <label className="block">
-                          <span className="text-sm font-medium">Modelo de rubricas</span>
-                          <select value={group.id} onChange={(e) => setRubricGroup(e.target.value)} className="select select-bordered mt-1 w-full">
-                            {rubricGroups.map((g) => (
-                              <option key={g.id} value={g.id}>
-                                {g.label}
-                              </option>
-                            ))}
-                          </select>
-                          <span className="mt-1 block text-xs text-base-content/65">{group.rubrics.join(", ")}</span>
-                        </label>
-                        <Counter
-                          label="Salas de avaliação"
-                          hint="O cronograma das salas é gerado depois, em Avaliação."
-                          value={rooms}
-                          set={setRooms}
-                          max={EVENT_LIMITS.rooms}
-                        />
-                      </div>
-                    )}
-                    {format !== "alliance" && (
-                      <fieldset>
-                        <legend className="text-sm font-medium">Depois das classificatórias</legend>
-                        <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                          {(
-                            [
-                              ["off", "Sem mata-mata", "Vale a classificação"],
-                              ["final", "Final direta", "As 2 melhores disputam"],
-                              ["semifinal", "Semifinal e final", "4 melhores, depois 2"],
-                            ] as const
-                          ).map(([id, label, hint]) => (
-                            <button key={id} type="button" aria-pressed={playoffs === id} className={card(playoffs === id)} onClick={() => setPlayoffs(id)}>
-                              <span className="block font-bold">{label}</span>
-                              <span className="text-xs text-base-content/60">{hint}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </fieldset>
-                    )}
-                    <p className="rounded-md bg-base-200 px-3 py-2.5 text-sm">
-                      <b>{name.trim()}</b>: {summary.join(", ")}.
-                    </p>
-                  </div>
+            <FieldGroup legend={making ? "Quando e onde" : "Onde"}>
+              <div className={`grid gap-3 rounded-tl-xl rounded-br-xl border border-base-300 p-3 ${making ? "sm:grid-cols-2" : ""}`}>
+                {making && (
+                  <Field label="Início" optional>
+                    <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="input input-bordered w-full" />
+                  </Field>
                 )}
-              </form>
-            </ToolDialog>
-          </div>,
-          document.body,
+                <Field label="Local" optional>
+                  <span className="input input-bordered flex w-full items-center gap-2">
+                    <MapPin size={15} className="shrink-0 text-base-content/60" aria-hidden />
+                    <input className="min-w-0 grow" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={EVENT_LIMITS.location} placeholder="Ex.: Ginásio da escola" />
+                  </span>
+                </Field>
+              </div>
+            </FieldGroup>
+
+            {!template && (
+              <FieldGroup legend="Estrutura">
+                <div className="space-y-3 rounded-tl-xl rounded-br-xl border border-base-300 p-3">
+                  {format !== "obr" && format !== "alliance" && (
+                    <Counter label="Rodadas classificatórias" hint="Quantas vezes cada equipe joga." value={rounds} set={setRounds} max={EVENT_LIMITS.rounds} />
+                  )}
+                  <Counter label="Mesas de arbitragem" hint="Cada mesa ganha um código quando o evento fica ao vivo." value={mesas} set={setMesas} max={EVENT_LIMITS.mesas} />
+                </div>
+              </FieldGroup>
+            )}
+
+            {template && (
+              <DialogNote icon={<LayoutTemplate size={16} />}>
+                <b>Vem do template:</b> {[...templateFacts(template), "visual do telão", ...template.parts].join(", ")}. A página, a planta e as inscrições começam fora do ar.
+              </DialogNote>
+            )}
+
+            <div className="divide-y divide-base-300 rounded-tl-xl rounded-br-xl border border-base-300">
+              {making && (
+                <Section title="Equipes e inscrições" value={teamsValue || "depois"} alert={tooMany}>
+                  <ToggleRow checked={registration} onChange={setRegistration} title="Abrir inscrições por link" description="As equipes se inscrevem sozinhas e você confirma cada uma no painel." />
+                  {registration && (
+                    <Field label="Vagas" optional hint="Em branco, sem limite.">
+                      <input inputMode="numeric" maxLength={3} value={maxTeams} onChange={(e) => setMaxTeams(e.target.value.replace(/\D/g, ""))} className="input input-bordered w-28 font-mono" />
+                    </Field>
+                  )}
+                  <Field label="Lista de equipes" optional hint="Uma por linha. Número e escola são opcionais, e dá para colar de uma planilha.">
+                    <textarea
+                      value={teamsText}
+                      onChange={(e) => setTeamsText(e.target.value)}
+                      rows={5}
+                      placeholder={"Robôs do Sertão\n12345 - Mecatrônicos\n54321; Byte Bandeirante; Escola Estadual X"}
+                      className="textarea textarea-bordered w-full font-mono text-sm leading-6"
+                    />
+                  </Field>
+                  <p role="status" className={`text-xs empty:hidden ${tooMany ? "font-semibold text-error" : "text-base-content/65"}`}>
+                    {tooMany
+                      ? `O limite é de ${MAX_TEAMS} equipes por evento. A lista tem ${list.teams.length}.`
+                      : list.teams.length
+                        ? `${plural(list.teams.length, "equipe reconhecida", "equipes reconhecidas")}${list.skipped ? `, ${plural(list.skipped, "linha repetida ignorada", "linhas repetidas ignoradas")}` : ""}.`
+                        : ""}
+                  </p>
+                  {list.teams.length > 0 && (
+                    <ul className="max-h-40 divide-y divide-base-300 overflow-y-auto rounded-lg border border-base-300" tabIndex={0} aria-label="Equipes reconhecidas">
+                      {list.teams.map((t) => (
+                        <li key={t.name.toLowerCase()} className="flex items-baseline gap-3 px-3 py-1.5 text-sm">
+                          <span className="w-14 shrink-0 font-mono text-xs text-base-content/65">{t.number ?? ""}</span>
+                          <span className="min-w-0 flex-1 truncate font-medium">{t.name}</span>
+                          <span className="min-w-0 max-w-[45%] truncate text-xs text-base-content/65">{t.organization}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Section>
+              )}
+
+              {!template && (
+                <Section title="Avaliação por rubricas" value={judging && rubricCount ? `${plural(rubricCount, "rubrica", "rubricas")} em ${plural(rooms, "sala", "salas")}` : "sem avaliação"}>
+                  <ToggleRow checked={judging} onChange={setJudging} title="Avaliar em salas" description="Cria as rubricas e as salas. Nada disso aparece no telão." />
+                  {judging && (
+                    <>
+                      <Field label="Modelo pronto" hint={group ? group.rubrics.join(", ") : undefined}>
+                        <select value={groupId} onChange={(e) => setRubricGroup(e.target.value)} className="select select-bordered w-full">
+                          {rubricGroups.map((g) => (
+                            <option key={g.id} value={g.id}>
+                              {g.label} ({g.rubrics.length})
+                            </option>
+                          ))}
+                          <option value="">Nenhum, só as minhas</option>
+                        </select>
+                      </Field>
+                      {rubricTemplates.length > 0 ? (
+                        <fieldset>
+                          <legend className="text-sm font-medium">Minhas rubricas</legend>
+                          <div className="mt-1.5 max-h-40 overflow-y-auto rounded-lg border border-base-300 p-1.5">
+                            {rubricTemplates.map((t) => (
+                              <label key={t.id} className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1 text-sm hover:bg-base-200">
+                                <input
+                                  type="checkbox"
+                                  className="checkbox checkbox-sm checkbox-primary"
+                                  checked={ownRubrics.includes(t.id)}
+                                  onChange={(e) => setOwnRubrics(e.target.checked ? [...ownRubrics, t.id] : ownRubrics.filter((x) => x !== t.id))}
+                                />
+                                <span className="min-w-0 flex-1 truncate">{t.name}</span>
+                                <span className="text-xs text-base-content/65">{plural(t.criteria, "critério", "critérios")}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </fieldset>
+                      ) : (
+                        !group && <p className="text-xs text-base-content/65">Você ainda não tem rubricas salvas. Crie em Templates, ou escolha um modelo pronto.</p>
+                      )}
+                      <Counter label="Salas de avaliação" hint="Dá para escolher as rubricas de cada sala depois." value={rooms} set={setRooms} max={EVENT_LIMITS.rooms} />
+                    </>
+                  )}
+                </Section>
+              )}
+
+              {!template && (
+                <Section title="Regras do dia" value={rulesValue || "padrão"}>
+                  {format !== "alliance" && (
+                    <FieldGroup legend="Depois das classificatórias">
+                      <ChipGroup ariaLabel="Depois das classificatórias" value={playoffs} onChange={setPlayoffs} options={PLAYOFFS} />
+                    </FieldGroup>
+                  )}
+                  <ToggleRow checked={requireApproval} onChange={setRequireApproval} title="Aprovar notas antes do telão" description="As notas das mesas esperam por você no painel. O público só vê depois." />
+                  {format !== "alliance" && (
+                    <ToggleRow checked={hideScores} onChange={setHideScores} title="Esconder notas até o fim da rodada" description="O telão mostra quem já jogou, sem a pontuação." />
+                  )}
+                </Section>
+              )}
+
+              <Section title="Visual do telão" value={THEME_PRESETS.find((t) => t.id === themeId)?.name ?? (template ? "o do template" : "o das suas configurações")}>
+                <Options label="Visual do telão" className="sm:grid-cols-3">
+                  <OptionCard compact active={!themeId} onClick={() => setThemeId("")} icon={<LayoutTemplate size={15} />} title={template ? "Do template" : "Automático"} />
+                  {THEME_PRESETS.map((t) => (
+                    <OptionCard
+                      key={t.id}
+                      compact
+                      active={themeId === t.id}
+                      onClick={() => setThemeId(t.id)}
+                      icon={
+                        <span className="flex size-7 overflow-hidden rounded-lg border border-base-300">
+                          {t.theme.colors.map((c) => (
+                            <span key={c} className="flex-1" style={{ background: c }} />
+                          ))}
+                        </span>
+                      }
+                      title={t.name}
+                    />
+                  ))}
+                </Options>
+              </Section>
+            </div>
+          </>
         )}
+      </FormDialog>
     </>
+  );
+}
+
+const NEXT_STEP: Record<EventFormat, string> = {
+  fll: "",
+  fll_fe: "",
+  obr: ", monte as 3 arenas",
+  custom: ", revise o desafio",
+  alliance: ", revise a súmula das partidas",
+};
+
+function Created({ name, format, onOpen, onAgain }: { name: string; format: EventFormat; onOpen: () => void; onAgain: () => void }) {
+  return (
+    <div className="space-y-5 py-4 text-center" role="status">
+      <CheckCircle2 size={44} className="mx-auto text-success" aria-hidden />
+      <div>
+        <p className="text-lg font-semibold">{name}</p>
+        <p className="mx-auto mt-1 max-w-md text-sm text-base-content/65">
+          Confira as equipes{NEXT_STEP[format]} e coloque o evento ao vivo quando estiver pronto. O painel mostra o que falta, e os códigos das mesas nascem nessa hora.
+        </p>
+      </div>
+      <div className="flex flex-wrap justify-center gap-2">
+        <button type="button" data-autofocus autoFocus className="btn btn-primary gap-2 rounded-lg" onClick={onOpen}>
+          Abrir evento <ArrowRight size={16} />
+        </button>
+        <button type="button" className="btn btn-ghost rounded-lg" onClick={onAgain}>
+          Criar outro
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Grade de opções em que as setas do teclado andam. */
+function Options({ label, className = "", children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <div role="radiogroup" aria-label={label} onKeyDown={arrowNav} className={`grid gap-2 sm:grid-cols-2 ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+function Tabs<T extends string>({ value, onChange, tabs }: { value: T; onChange: (v: T) => void; tabs: [T, string][] }) {
+  return (
+    <div role="tablist" className="tabs tabs-box tabs-sm w-fit" onKeyDown={arrowNav}>
+      {tabs.map(([id, label]) => (
+        <button key={id} type="button" role="tab" aria-selected={value === id} className={`tab ${value === id ? "tab-active" : ""}`} onClick={() => value !== id && onChange(id)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Bloco que abre e fecha e, fechado, mostra o que está escolhido. */
+function Section({ title, value, alert = false, children }: { title: string; value: string; alert?: boolean; children: ReactNode }) {
+  return (
+    <details className="group">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+        <span className="shrink-0 text-sm font-medium">{title}</span>
+        <span className={`min-w-0 flex-1 truncate text-right text-xs ${alert ? "font-semibold text-error" : "text-base-content/65"}`}>{alert ? "confira a lista" : value}</span>
+        <ChevronDown size={16} aria-hidden className="shrink-0 text-base-content/60 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-4 px-3 pb-4 pt-1">{children}</div>
+    </details>
   );
 }
 
@@ -634,29 +655,17 @@ function Counter({ label, hint, value, set, max }: { label: string; hint: string
     <div role="group" aria-label={label} className="flex items-center justify-between gap-4">
       <div>
         <p className="text-sm font-medium">{label}</p>
-        <p className="text-xs text-base-content/60">{hint}</p>
+        <p className="text-xs text-base-content/65">{hint}</p>
       </div>
       <div className="join shrink-0">
-        <button type="button" className="btn join-item min-h-11" disabled={value <= 1} onClick={() => set(value - 1)} aria-label="Menos">
+        <button type="button" className="btn btn-sm join-item max-sm:min-h-11" disabled={value <= 1} onClick={() => set(value - 1)} aria-label="Menos">
           <Minus size={14} />
         </button>
         <output className="join-item grid w-12 place-items-center border-y border-base-300 font-mono font-bold tabular-nums">{value}</output>
-        <button type="button" className="btn join-item min-h-11" disabled={value >= max} onClick={() => set(value + 1)} aria-label="Mais">
+        <button type="button" className="btn btn-sm join-item max-sm:min-h-11" disabled={value >= max} onClick={() => set(value + 1)} aria-label="Mais">
           <Plus size={14} />
         </button>
       </div>
     </div>
-  );
-}
-
-function Toggle({ label, hint, on, set }: { label: string; hint: string; on: boolean; set: (v: boolean) => void }) {
-  return (
-    <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 py-2">
-      <span>
-        <span className="block text-sm font-medium">{label}</span>
-        <span className="block text-xs text-base-content/60">{hint}</span>
-      </span>
-      <input type="checkbox" className="toggle toggle-primary" checked={on} onChange={(e) => set(e.target.checked)} />
-    </label>
   );
 }

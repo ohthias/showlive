@@ -1,19 +1,20 @@
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import { ArrowRight, CalendarClock, Radio } from "lucide-react";
-import { CreateEventButton, type Suggested } from "@/components/hub/CreateEventDialog";
+import { CreateEventButton } from "@/components/hub/CreateEventDialog";
 import { DuplicateEventButton } from "@/components/hub/DuplicateEventButton";
 import { EventWhen } from "@/components/hub/EventWhen";
+import { SaveEventTemplateButton } from "@/components/hub/SaveEventTemplateButton";
 import { StatusPill } from "@/components/hub/StatusPill";
 import { LiveThreadView } from "@/components/hub/ThreadView";
 import { EmptyState } from "@/components/ui/brand";
 import { toolLinkClass } from "@/components/ui/tool";
 import { getIdentity, hasRole, requireEventRole } from "@/lib/auth/access";
 import { formatLabel } from "@/lib/competition/event-format";
+import { loadCreateOptions } from "@/lib/hub/create-options";
 import { loadHubFacts } from "@/lib/hub/facts";
 import { pickFocus, plural } from "@/lib/hub/thread";
-import { RUBRIC_PRESET_GROUPS, suggestedPresetGroup } from "@/lib/judging/rubric-presets";
-import { listMyEvents, loadPrefs, loadTemplates, type MyEvent } from "@/lib/live/hub-data";
+import { listMyEvents, type MyEvent } from "@/lib/live/hub-data";
 import { buildSnapshot } from "@/lib/live/snapshot";
 
 export const dynamic = "force-dynamic";
@@ -24,13 +25,6 @@ const SECTIONS = [
   { status: "draft", title: "Em preparação", action: "Continuar" },
   { status: "finished", title: "Encerrados", action: "Ver resultado" },
 ] as const;
-
-const rubricGroups = RUBRIC_PRESET_GROUPS.map((g) => ({
-  id: g.id,
-  label: g.label,
-  rubrics: g.presets.filter((p) => !g.recommended || g.recommended.includes(p.id)).map((p) => p.name),
-}));
-const suggested = Object.fromEntries((["fll", "fll_fe", "obr", "custom", "alliance"] as const).map((f) => [f, suggestedPresetGroup(f)])) as Suggested;
 
 /** Fio do evento em foco. Falhar aqui não pode derrubar a lista de eventos. */
 async function loadFocus(id: string) {
@@ -52,17 +46,14 @@ function order(events: MyEvent[], status: MyEvent["status"]) {
   return list.sort((a, b) => (a.startsAt?.getTime() ?? Infinity) - (b.startsAt?.getTime() ?? Infinity) || b.updatedAt.getTime() - a.updatedAt.getTime());
 }
 
-export default async function HubHome({ searchParams }: { searchParams: Promise<{ evento?: string | string[] }> }) {
-  const [{ userId }, { evento }] = await Promise.all([auth(), searchParams]);
-  const [me, events, prefs, templates] = await Promise.all([getIdentity(), listMyEvents(userId!), loadPrefs(userId!), loadTemplates(userId!)]);
+export default async function HubHome({ searchParams }: { searchParams: Promise<{ evento?: string | string[]; novo?: string | string[] }> }) {
+  const [{ userId }, { evento, novo }] = await Promise.all([auth(), searchParams]);
+  const [me, events, options] = await Promise.all([getIdentity(), listMyEvents(userId!), loadCreateOptions(userId!)]);
   const focus = pickFocus(events, typeof evento === "string" ? evento : undefined);
   const thread = focus ? await loadFocus(focus.id) : null;
-  const create = {
-    prefs,
-    rubricGroups,
-    suggested,
-    templates: templates.map((t) => ({ id: t.id, name: t.name, type: t.type, alliance: !!t.definition.alliance })),
-  };
+  const eventTemplates = options.eventTemplates.map(({ id, name }) => ({ id, name }));
+  // /hub?novo=ID abre a janela com o template marcado (botão "Usar" em Templates).
+  const create = { ...options, startWith: typeof novo === "string" ? novo : undefined };
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
@@ -122,7 +113,7 @@ export default async function HubHome({ searchParams }: { searchParams: Promise<
             </h2>
             <ul className="mt-3 divide-y divide-base-300 rounded-tl-2xl rounded-br-2xl rounded-tr-md rounded-bl-md border border-base-300 bg-base-100">
               {list.map((e) => (
-                <EventRow key={e.id} e={e} action={action} focused={e.id === focus?.id && !!thread} />
+                <EventRow key={e.id} e={e} action={action} focused={e.id === focus?.id && !!thread} templates={eventTemplates} />
               ))}
             </ul>
           </section>
@@ -137,10 +128,10 @@ export default async function HubHome({ searchParams }: { searchParams: Promise<
   );
 }
 
-function EventRow({ e, action, focused }: { e: MyEvent; action: string; focused: boolean }) {
+function EventRow({ e, action, focused, templates }: { e: MyEvent; action: string; focused: boolean; templates: { id: string; name: string }[] }) {
   const label = formatLabel(e);
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 lg:grid lg:grid-cols-[0.75rem_minmax(0,1fr)_11rem_4.5rem_4.5rem_22rem]">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 lg:grid lg:grid-cols-[0.75rem_minmax(0,1fr)_11rem_4.5rem_4.5rem_27rem]">
       <span
         aria-hidden
         className="hidden h-10 w-3 shrink-0 rounded-tl-md rounded-br-md sm:block"
@@ -166,6 +157,7 @@ function EventRow({ e, action, focused }: { e: MyEvent; action: string; focused:
       <p className="font-mono text-sm font-bold tracking-wider max-lg:empty:hidden">{e.code}</p>
       <div className="flex flex-wrap items-center justify-end gap-1 max-sm:w-full max-sm:justify-between">
         {e.role !== "scorer" && <DuplicateEventButton eventId={e.id} name={e.name} />}
+        {e.role !== "scorer" && <SaveEventTemplateButton eventId={e.id} name={e.name} templates={templates} />}
         {focused ? (
           <span className="inline-flex h-9 items-center px-3.5 text-[13px] text-base-content/60">No topo</span>
         ) : (
