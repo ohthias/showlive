@@ -134,6 +134,13 @@
       "when": 1798650000000,
       "tag": "0018_registrations",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798660000000,
+      "tag": "0019_event_page",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { UserPlus } from "lucide-react";
+import { Globe, HeartHandshake, UserPlus } from "lucide-react";
 import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -24,7 +24,9 @@ const ITEMS = [
   { href: "/chamados", label: "Chamados", icon: LifeBuoy, admin: false },
   { href: "/discursos", label: "Discursos", icon: Mic, admin: true },
   { href: "/premiacao", label: "Premiação", icon: Trophy, admin: true },
+  { href: "/pagina", label: "Página do evento", icon: Globe, admin: true },
   { href: "/creator", label: "Creator", icon: Palette, admin: true },
+  { href: "/conduta", label: "Conduta", icon: HeartHandshake, admin: true },
   { href: "/acessos", label: "Acessos", icon: KeyRound, admin: true },
   { href: "/configuracoes", label: "Configurações", icon: Settings2, admin: true },
 ];
@@ -37,8 +39,8 @@ const GROUPS: { label: string; hrefs: string[] }[] = [
   { label: "Evento", hrefs: [""] },
   { label: "Preparar", hrefs: ["/desafio", "/arenas", "/inscricoes", "/equipes", "/cronograma", "/credenciamento"] },
   { label: "Conduzir", hrefs: ["/pontuacoes", "/partidas", "/avaliacao"] },
-  { label: "Mostrar", hrefs: ["/creator", "/premiacao", "/discursos"] },
-  { label: "Gestão", hrefs: ["/resumo", "/acessos", "/configuracoes"] },
+  { label: "Mostrar", hrefs: ["/pagina", "/creator", "/premiacao", "/discursos"] },
+  { label: "Gestão", hrefs: ["/conduta", "/resumo", "/acessos", "/configuracoes"] },
 ];
 const groupOf = (href: string) => {
   const i = GROUPS.findIndex((g) => g.hrefs.includes(href));

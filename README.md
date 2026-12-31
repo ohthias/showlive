@@ -286,6 +286,27 @@ página e os pedidos.
 - **Contatos** ficam em `team_registrations`, só para admins, e nunca entram no
   snapshot. O dono pode apagá-los.
 
+**Formulário personalizado:** em Inscrições › Formulário, a organização liga,
+desliga ou torna obrigatórios os campos comuns e cria até 20 perguntas (texto,
+número, data, sim ou não, opções, declaração e lista de participantes). Tudo em
+`lib/registration/form.ts`, puro, usado pela tela e pelo servidor. Cada resposta
+guarda a pergunta junto, então mudar o formulário não muda o que já foi enviado.
+
+## Conduta
+
+`/hub/:id/conduta` (admins): código de conduta com modelo, aceite obrigatório na
+inscrição e versão (mudar o texto sobe a versão). As ocorrências ficam só para
+admins, não mexem em nota e nunca entram no snapshot.
+
+## Página do evento
+
+`/evento/LINK`, montada em `/hub/:id/pagina`. O mesmo endereço serve para o
+convite, o dia e o resultado. `loadPublicEvent` (`lib/page/store.ts`) é a única
+porta: só devolve o que está ligado. O resultado vem do snapshot **público**, só
+com o evento encerrado, e começa desligado por causa da premiação.
+
+Migração: `drizzle/0019_event_page.sql`.
+
 ## Hub: fio, funções e criação
 
 O Hub responde "o que precisa de mim agora?" com o modelo da Bancada do RoboStage.

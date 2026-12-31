@@ -19,6 +19,7 @@ const facts = (over: Partial<HubFacts> = {}): HubFacts => ({
   registration: { open: false, pending: 0, waitlist: 0 },
   checkin: { arrived: 0, ready: 0 },
   schedule: { exists: false, published: false },
+  page: false,
   ...over,
 });
 

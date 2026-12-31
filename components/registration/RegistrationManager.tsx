@@ -12,6 +12,9 @@ import { useToast } from "@/components/ui/Toast";
 import { toolLinkClass } from "@/components/ui/tool";
 import { MAX_TEAMS } from "@/lib/competition/team-list";
 import { plural } from "@/lib/hub/thread";
+import { answerText, membersOf, type Answer, type FormConfig } from "@/lib/registration/form";
+import type { PublicConduct } from "@/lib/conduct/store";
+import { FormBuilder } from "./FormBuilder";
 import { csvCell, REGISTRATION_STATUS, vacancies, type RegistrationSettings, type RegistrationStatus } from "@/lib/registration/registration";
 
 interface Row {
@@ -28,6 +31,8 @@ interface Row {
   teamId: string | null;
   decidedByLabel: string | null;
   createdAt: string;
+  answers: Answer[];
+  conductVersion: number | null;
 }
 const ORDER: RegistrationStatus[] = ["pending", "waitlist", "approved", "rejected", "withdrawn"];
 
@@ -39,6 +44,8 @@ export function RegistrationManager({
   site,
   slug,
   settings,
+  form: savedForm,
+  conduct,
   teams,
   rows,
 }: {
@@ -49,6 +56,8 @@ export function RegistrationManager({
   site: string;
   slug: string | null;
   settings: RegistrationSettings;
+  form: FormConfig;
+  conduct: PublicConduct | null;
   teams: number;
   rows: Row[];
 }) {
@@ -91,30 +100,264 @@ export function RegistrationManager({
   const waiting = by("pending");
   const left = vacancies(settings.maxTeams, teams, waiting.length);
 
-  const exportCsv = () => {
-    const head = ["Situação", "Equipe", "Número", "Organização", "Pessoas", "Responsável", "E-mail", "Telefone", "Observação", "Enviada em"];
-    const lines = rows.map((r) => [
-      REGISTRATION_STATUS[r.status].label,
-      r.name,
-      r.number,
-      r.organization,
-      r.people,
-      r.contactName,
-      r.contactEmail,
-      r.contactPhone,
-      r.note,
-      new Date(r.createdAt).toLocaleString("pt-BR"),
-    ]);
-    const csv = [head, ...lines].map((l) => l.map(csvCell).join(";")).join("\n");
+  const download = (name: string, table: unknown[][]) => {
+    const csv = table.map((l) => l.map(csvCell).join(";")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
-    a.download = `${eventName} - inscricoes.csv`;
+    a.download = `${eventName} - ${name}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   };
+  const exportCsv = () => {
+    // Uma coluna por pergunta já respondida, inclusive as que saíram do formulário.
+    const asked = new Map(rows.flatMap((r) => r.answers.map((x) => [x.id, x.label] as const)));
+    download("inscricoes", [
+      [
+        "Situação",
+        "Equipe",
+        "Número",
+        "Organização",
+        "Pessoas",
+        "Responsável",
+        "E-mail",
+        "Telefone",
+        "Observação",
+        ...asked.values(),
+        "Aceitou a conduta",
+        "Enviada em",
+      ],
+      ...rows.map((r) => [
+        REGISTRATION_STATUS[r.status].label,
+        r.name,
+        r.number,
+        r.organization,
+        r.people,
+        r.contactName,
+        r.contactEmail,
+        r.contactPhone,
+        r.note,
+        ...[...asked.keys()].map((id) => {
+          const x = r.answers.find((y) => y.id === id);
+          return x ? answerText(x) : "";
+        }),
+        r.conductVersion ? `Sim (versão ${r.conductVersion})` : "",
+        new Date(r.createdAt).toLocaleString("pt-BR"),
+      ]),
+    ]);
+  };
+  const people = by("approved").flatMap((r) => membersOf(r.answers).map((m) => ({ ...m, team: r })));
+  const exportPeople = () =>
+    download("participantes", [
+      ["Equipe", "Número", "Nome", "Função", "Informação extra"],
+      ...people.map((p) => [p.team.name, p.team.number, p.name, p.role, p.extra]),
+    ]);
+
+  const requests = (
+    <Panel
+      title={rows.length ? `${plural(rows.length, "pedido", "pedidos")}${left !== null ? `, ${plural(left, "vaga livre", "vagas livres")}` : ""}` : "Pedidos"}
+      action={
+        rows.length > 0 && (
+          <>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv}>
+              <Download size={15} aria-hidden /> CSV
+            </button>
+            {people.length > 0 && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={exportPeople} title="Uma linha por pessoa das equipes confirmadas, para crachás">
+                <Download size={15} aria-hidden /> Participantes ({people.length})
+              </button>
+            )}
+            {waiting.length > 1 && (
+              <button
+                type="button"
+                className="btn btn-success btn-sm"
+                disabled={pending}
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `Confirmar ${waiting.length} equipes?`,
+                    message: "Todas entram no evento agora e passam a contar na classificação.",
+                    confirmLabel: "Confirmar todas",
+                  });
+                  if (ok !== false)
+                    act(
+                      () =>
+                        approveRegistrations(
+                          eventId,
+                          waiting.map((r) => r.id),
+                        ),
+                      "Equipes confirmadas.",
+                    );
+                }}
+              >
+                <CheckCheck size={15} aria-hidden /> Confirmar todas
+              </button>
+            )}
+          </>
+        )
+      }
+    >
+      {!rows.length && (
+        <p className="text-sm text-base-content/70">
+          {settings.open ? "Nenhuma equipe se inscreveu ainda. Divulgue o link acima." : "Abra as inscrições para receber pedidos das equipes."}
+        </p>
+      )}
+      <div className="space-y-6">
+        {ORDER.map((s) => {
+          const list = by(s);
+          if (!list.length) return null;
+          return (
+            <section key={s} aria-labelledby={`g-${s}`}>
+              <h3 id={`g-${s}`} className="text-sm font-bold">
+                {REGISTRATION_STATUS[s].label} <span className="font-mono font-medium text-base-content/60">{list.length}</span>
+              </h3>
+              <ul className="mt-1 divide-y divide-base-300">
+                {list.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3 text-sm">
+                    <div className="min-w-0 flex-1 basis-60">
+                      <p className="break-words font-semibold">
+                        {r.name} {r.number && <span className="font-mono text-xs font-medium text-base-content/60">{r.number}</span>}
+                      </p>
+                      <p className="break-words text-base-content/70">
+                        {[r.organization, r.people && plural(r.people, "pessoa", "pessoas")].filter(Boolean).join(", ")}
+                      </p>
+                      {r.note && <p className="mt-1 break-words text-base-content/80">“{r.note}”</p>}
+                      {r.answers.length > 0 && (
+                        <details className="mt-1.5">
+                          <summary className="inline-flex min-h-8 cursor-pointer items-center font-semibold hover:underline">
+                            {plural(r.answers.length, "resposta", "respostas")}
+                          </summary>
+                          <dl className="mt-1 space-y-2 border-l-2 border-base-300 pl-3">
+                            {r.answers.map((x) => (
+                              <div key={x.id}>
+                                <dt className="text-xs text-base-content/65">{x.label}</dt>
+                                <dd className="whitespace-pre-line break-words">
+                                  {x.type === "members" ? (
+                                    <ul>
+                                      {membersOf([x]).map((m, i) => (
+                                        <li key={i}>
+                                          {m.name}
+                                          {(m.role || m.extra) && (
+                                            <span className="text-base-content/65"> ({[m.role, m.extra].filter(Boolean).join(", ")})</span>
+                                          )}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  ) : (
+                                    answerText(x)
+                                  )}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </details>
+                      )}
+                      {conduct && !r.conductVersion && <p className="mt-1 text-xs text-base-content/65">Inscrita antes do código de conduta.</p>}
+                      {conduct && r.conductVersion && r.conductVersion < conduct.version ? (
+                        <p className="mt-1 text-xs text-base-content/65">Aceitou uma versão anterior do código de conduta.</p>
+                      ) : null}
+                    </div>
+                    <div className="min-w-0 basis-52 text-base-content/75">
+                      <p className="break-words">{r.contactName}</p>
+                      <p className="break-all">
+                        <a className="link" href={`mailto:${encodeURIComponent(r.contactEmail)}`}>
+                          {r.contactEmail}
+                        </a>
+                      </p>
+                      {r.contactPhone && <p>{r.contactPhone}</p>}
+                      <p className="text-xs text-base-content/60">
+                        <LocalTime iso={r.createdAt} withDay />
+                        {r.decidedByLabel && `, por ${r.decidedByLabel}`}
+                      </p>
+                    </div>
+                    <div className="flex gap-1">
+                      {(s === "pending" || s === "waitlist" || s === "rejected") && (
+                        <button
+                          type="button"
+                          className="btn btn-success min-h-11"
+                          disabled={pending}
+                          aria-label={`Confirmar ${r.name}`}
+                          onClick={() => act(() => approveRegistrations(eventId, [r.id]), `${r.name} está no evento.`)}
+                        >
+                          <Check size={16} aria-hidden /> Confirmar
+                        </button>
+                      )}
+                      {s === "pending" && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost min-h-11"
+                          disabled={pending}
+                          aria-label={`Pôr ${r.name} na lista de espera`}
+                          onClick={() => act(() => declineRegistration(eventId, r.id, "waitlist"), "Na lista de espera.")}
+                        >
+                          Espera
+                        </button>
+                      )}
+                      {(s === "pending" || s === "waitlist") && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-square min-h-11 text-error"
+                          disabled={pending}
+                          aria-label={`Recusar ${r.name}`}
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: `Recusar ${r.name}?`,
+                              message: "A equipe vê a recusa na página de acompanhamento. Dá para confirmar depois, se mudar de ideia.",
+                              confirmLabel: "Recusar",
+                              danger: true,
+                            });
+                            if (ok !== false) act(() => declineRegistration(eventId, r.id, "rejected"), "Inscrição recusada.");
+                          }}
+                        >
+                          <X size={18} aria-hidden />
+                        </button>
+                      )}
+                      {s === "approved" &&
+                        (r.teamId ? (
+                          <Link href={`/hub/${eventId}/equipes`} className={toolLinkClass("ghost", "md")}>
+                            Ver equipes
+                          </Link>
+                        ) : (
+                          <span className="py-2 text-xs text-base-content/65">Equipe removida</span>
+                        ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+      {isOwner && rows.length > 0 && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-base-300 pt-4 text-sm">
+          <p className="max-w-prose text-base-content/70">
+            Contatos e respostas ficam guardados até você apagar ou excluir o evento. Depois do evento, apague o que não precisa mais.
+          </p>
+          <button
+            type="button"
+            className="btn btn-ghost text-error"
+            disabled={pending}
+            onClick={async () => {
+              const ok = await confirm({
+                title: "Apagar todos os pedidos e contatos?",
+                message:
+                  "As equipes confirmadas continuam no evento. Os links de acompanhamento param de funcionar e as inscrições fecham. Não dá para desfazer.",
+                confirmLabel: "Apagar",
+                danger: true,
+                typeToConfirm: "APAGAR",
+              });
+              if (ok !== false) act(() => eraseContacts(eventId), "Pedidos e contatos apagados.");
+            }}
+          >
+            <Trash2 size={15} aria-hidden /> Apagar contatos
+          </button>
+        </div>
+      )}
+    </Panel>
+  );
 
   return (
     <div className="space-y-6">
+      {/* Com pedido esperando, ele é o assunto; a configuração vem depois. */}
+      {rows.length > 0 && requests}
       <Panel
         title={settings.open ? "Inscrições abertas" : "Inscrições fechadas"}
         action={
@@ -255,166 +498,8 @@ export function RegistrationManager({
         </form>
       </Panel>
 
-      <Panel
-        title={rows.length ? `${plural(rows.length, "pedido", "pedidos")}${left !== null ? `, ${plural(left, "vaga livre", "vagas livres")}` : ""}` : "Pedidos"}
-        action={
-          rows.length > 0 && (
-            <>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={exportCsv}>
-                <Download size={15} aria-hidden /> CSV
-              </button>
-              {waiting.length > 1 && (
-                <button
-                  type="button"
-                  className="btn btn-success btn-sm"
-                  disabled={pending}
-                  onClick={async () => {
-                    const ok = await confirm({
-                      title: `Confirmar ${waiting.length} equipes?`,
-                      message: "Todas entram no evento agora e passam a contar na classificação.",
-                      confirmLabel: "Confirmar todas",
-                    });
-                    if (ok !== false)
-                      act(
-                        () =>
-                          approveRegistrations(
-                            eventId,
-                            waiting.map((r) => r.id),
-                          ),
-                        "Equipes confirmadas.",
-                      );
-                  }}
-                >
-                  <CheckCheck size={15} aria-hidden /> Confirmar todas
-                </button>
-              )}
-            </>
-          )
-        }
-      >
-        {!rows.length && (
-          <p className="text-sm text-base-content/70">
-            {settings.open ? "Nenhuma equipe se inscreveu ainda. Divulgue o link acima." : "Abra as inscrições para receber pedidos das equipes."}
-          </p>
-        )}
-        <div className="space-y-6">
-          {ORDER.map((s) => {
-            const list = by(s);
-            if (!list.length) return null;
-            return (
-              <section key={s} aria-labelledby={`g-${s}`}>
-                <h3 id={`g-${s}`} className="text-sm font-bold">
-                  {REGISTRATION_STATUS[s].label} <span className="font-mono font-medium text-base-content/60">{list.length}</span>
-                </h3>
-                <ul className="mt-1 divide-y divide-base-300">
-                  {list.map((r) => (
-                    <li key={r.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3 text-sm">
-                      <div className="min-w-0 flex-1 basis-60">
-                        <p className="break-words font-semibold">
-                          {r.name} {r.number && <span className="font-mono text-xs font-medium text-base-content/60">{r.number}</span>}
-                        </p>
-                        <p className="break-words text-base-content/70">
-                          {[r.organization, r.people && plural(r.people, "pessoa", "pessoas")].filter(Boolean).join(", ")}
-                        </p>
-                        {r.note && <p className="mt-1 break-words text-base-content/80">“{r.note}”</p>}
-                      </div>
-                      <div className="min-w-0 basis-52 text-base-content/75">
-                        <p className="break-words">{r.contactName}</p>
-                        <p className="break-all">
-                          <a className="link" href={`mailto:${encodeURIComponent(r.contactEmail)}`}>
-                            {r.contactEmail}
-                          </a>
-                        </p>
-                        {r.contactPhone && <p>{r.contactPhone}</p>}
-                        <p className="text-xs text-base-content/60">
-                          <LocalTime iso={r.createdAt} withDay />
-                          {r.decidedByLabel && `, por ${r.decidedByLabel}`}
-                        </p>
-                      </div>
-                      <div className="flex gap-1">
-                        {(s === "pending" || s === "waitlist" || s === "rejected") && (
-                          <button
-                            type="button"
-                            className="btn btn-success min-h-11"
-                            disabled={pending}
-                            aria-label={`Confirmar ${r.name}`}
-                            onClick={() => act(() => approveRegistrations(eventId, [r.id]), `${r.name} está no evento.`)}
-                          >
-                            <Check size={16} aria-hidden /> Confirmar
-                          </button>
-                        )}
-                        {s === "pending" && (
-                          <button
-                            type="button"
-                            className="btn btn-ghost min-h-11"
-                            disabled={pending}
-                            aria-label={`Pôr ${r.name} na lista de espera`}
-                            onClick={() => act(() => declineRegistration(eventId, r.id, "waitlist"), "Na lista de espera.")}
-                          >
-                            Espera
-                          </button>
-                        )}
-                        {(s === "pending" || s === "waitlist") && (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-square min-h-11 text-error"
-                            disabled={pending}
-                            aria-label={`Recusar ${r.name}`}
-                            onClick={async () => {
-                              const ok = await confirm({
-                                title: `Recusar ${r.name}?`,
-                                message: "A equipe vê a recusa na página de acompanhamento. Dá para confirmar depois, se mudar de ideia.",
-                                confirmLabel: "Recusar",
-                                danger: true,
-                              });
-                              if (ok !== false) act(() => declineRegistration(eventId, r.id, "rejected"), "Inscrição recusada.");
-                            }}
-                          >
-                            <X size={18} aria-hidden />
-                          </button>
-                        )}
-                        {s === "approved" &&
-                          (r.teamId ? (
-                            <Link href={`/hub/${eventId}/equipes`} className={toolLinkClass("ghost", "md")}>
-                              Ver equipes
-                            </Link>
-                          ) : (
-                            <span className="py-2 text-xs text-base-content/65">Equipe removida</span>
-                          ))}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
-        {isOwner && rows.length > 0 && (
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-base-300 pt-4 text-sm">
-            <p className="max-w-prose text-base-content/70">
-              Os contatos ficam guardados até você apagar ou excluir o evento. Depois do evento, apague o que não precisa mais.
-            </p>
-            <button
-              type="button"
-              className="btn btn-ghost text-error"
-              disabled={pending}
-              onClick={async () => {
-                const ok = await confirm({
-                  title: "Apagar todos os pedidos e contatos?",
-                  message:
-                    "As equipes confirmadas continuam no evento. Os links de acompanhamento param de funcionar e as inscrições fecham. Não dá para desfazer.",
-                  confirmLabel: "Apagar",
-                  danger: true,
-                  typeToConfirm: "APAGAR",
-                });
-                if (ok !== false) act(() => eraseContacts(eventId), "Pedidos e contatos apagados.");
-              }}
-            >
-              <Trash2 size={15} aria-hidden /> Apagar contatos
-            </button>
-          </div>
-        )}
-      </Panel>
+      <FormBuilder key={JSON.stringify(savedForm)} eventId={eventId} eventName={eventName} saved={savedForm} conduct={conduct} />
+      {!rows.length && requests}
     </div>
   );
 }

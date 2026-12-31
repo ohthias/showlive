@@ -64,7 +64,7 @@ export function DuplicateEventButton({ eventId, name, className }: { eventId: st
             <ToolSwitch label="Copiar rubricas e salas de avaliação" checked={form.judging} onChange={(judging) => setForm({ ...form, judging })} />
             <ToolSwitch label="Copiar o acesso de admins e apuradores" checked={form.members} onChange={(members) => setForm({ ...form, members })} />
           </div>
-          <p className="text-xs text-base-content/65">Sempre vão: local, formato, desafio ou arenas, rodadas, mesas, visual do telão e configurações. Nunca vão: data, inscrições, notas, partidas, horários de avaliação e códigos de acesso.</p>
+          <p className="text-xs text-base-content/65">Sempre vão: local, formato, desafio ou arenas, rodadas, mesas, visual do telão, formulário de inscrição, conduta, página (fora do ar) e configurações. Nunca vão: data, pedidos de inscrição, ocorrências, notas, partidas, horários de avaliação e códigos de acesso.</p>
         </form>
       </ToolDialog>
     </span>

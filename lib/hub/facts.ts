@@ -4,6 +4,7 @@ import { getDb } from "@/db/client";
 import { accessCodes, eventAwards, eventSchedule, eventSettings, recapNotes, teamRegistrations, type EventRow } from "@/db/schema";
 import { stateOf } from "@/lib/checkin/checkin";
 import { loadCheckin } from "@/lib/checkin/store";
+import { publishedSlug } from "@/lib/page/store";
 import { closedReason } from "@/lib/registration/registration";
 import { loadRegistration } from "@/lib/registration/store";
 import { loadRooms, loadRubrics, loadSessions } from "@/lib/judging/judging";
@@ -15,7 +16,7 @@ import { rulesProblem } from "./readiness";
 
 export async function loadHubFacts(event: EventRow): Promise<HubFacts> {
   const db = await getDb();
-  const [mesas, [settings], rubrics, rooms, sessions, [awards], [notes], reg, regs, checkin, [schedule]] = await Promise.all([
+  const [mesas, [settings], rubrics, rooms, sessions, [awards], [notes], reg, regs, checkin, [schedule], pageSlug] = await Promise.all([
     db.select({ active: accessCodes.active }).from(accessCodes).where(eq(accessCodes.eventId, event.id)),
     db.select({ scenes: eventSettings.scenes }).from(eventSettings).where(eq(eventSettings.eventId, event.id)).limit(1),
     loadRubrics(event.id),
@@ -39,6 +40,7 @@ export async function loadHubFacts(event: EventRow): Promise<HubFacts> {
       .groupBy(teamRegistrations.status),
     loadCheckin(db, event.id),
     db.select({ published: eventSchedule.published }).from(eventSchedule).where(eq(eventSchedule.eventId, event.id)).limit(1),
+    publishedSlug(db, event.id),
   ]);
   const standard = ["robostage", themeForSeason(event.format === "obr" ? "obr" : event.season).preset];
   const regCount = (s: string) => regs.find((r) => r.status === s)?.n ?? 0;
@@ -47,6 +49,7 @@ export async function loadHubFacts(event: EventRow): Promise<HubFacts> {
     registration: { open: closedReason(reg, event.status, Date.now()) === null, pending: regCount("pending"), waitlist: regCount("waitlist") },
     checkin: { arrived: states.filter((s) => s !== "missing").length, ready: states.filter((s) => s === "ready").length },
     schedule: { exists: !!schedule, published: schedule?.published ?? false },
+    page: !!pageSlug,
     rulesProblem: rulesProblem(event),
     mesas: mesas.filter((m) => m.active).length,
     mesasTotal: mesas.length,

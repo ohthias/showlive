@@ -13,11 +13,13 @@ export function EventWhen({
   startsAt,
   location,
   relative = false,
+  inherit = false,
   className = "",
 }: {
   startsAt: string | null;
   location: string | null;
   relative?: boolean;
+  /** Usa a cor de onde está (página com as cores do evento). */ inherit?: boolean;
   className?: string;
 }) {
   const [text, setText] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export function EventWhen({
   }, [startsAt, relative]);
   if (!startsAt && !location) return null;
   return (
-    <span className={`inline-flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-base-content/65 ${className}`}>
+    <span className={`inline-flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 ${inherit ? "" : "text-base-content/65"} ${className}`}>
       {startsAt && (
         <span className="inline-flex items-center gap-1.5">
           <CalendarDays size={13} aria-hidden className="shrink-0" />

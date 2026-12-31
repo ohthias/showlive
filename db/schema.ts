@@ -1,5 +1,8 @@
 import { sql } from "drizzle-orm";
 import type { Challenge } from "@/lib/competition/challenge-types";
+import type { ConductAction, ConductKind } from "@/lib/conduct/conduct";
+import type { PageConfig } from "@/lib/page/page";
+import type { Answer, FormConfig } from "@/lib/registration/form";
 import type { RegistrationStatus } from "@/lib/registration/registration";
 import type { UserPrefs } from "@/lib/auth/prefs";
 import type { ObrLeague, RoundMeta } from "@/lib/obr/obr-types";
@@ -852,6 +855,8 @@ export const eventRegistration = pgTable("event_registration", {
   info: text("info").notNull().default(""),
   rulesUrl: text("rules_url"),
   contact: text("contact").notNull().default(""),
+  /** Perguntas da organização (lib/registration/form.ts). null = formulário padrão. */
+  form: jsonb("form").$type<FormConfig>(),
 });
 
 /**
@@ -875,6 +880,10 @@ export const teamRegistrations = pgTable(
     contactPhone: text("contact_phone"),
     people: integer("people"),
     note: text("note").notNull().default(""),
+    /** Respostas com a pergunta junto: mudar o formulário depois não apaga o sentido delas. */
+    answers: jsonb("answers").$type<Answer[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Versão do código de conduta aceita. null = o evento não pedia. */
+    conductVersion: integer("conduct_version"),
     status: text("status").$type<RegistrationStatus>().notNull(),
     teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
     decidedByLabel: text("decided_by_label"),
@@ -886,3 +895,48 @@ export const teamRegistrations = pgTable(
     index("team_registrations_event_idx").on(t.eventId, t.createdAt),
   ],
 );
+
+/* ------------------------------------------- conduta */
+
+export const eventConduct = pgTable("event_conduct", {
+  eventId: uuid("event_id")
+    .primaryKey()
+    .references(() => events.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(false),
+  body: text("body").notNull(),
+  contact: text("contact").notNull().default(""),
+  /** Sobe quando o texto muda: a inscrição guarda qual versão foi aceita. */
+  version: integer("version").notNull().default(1),
+});
+
+/** Ocorrências de conduta. Só admins leem; não mexem em nota nem vão ao telão. */
+export const conductReports = pgTable(
+  "conduct_reports",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    teamId: uuid("team_id").references(() => teams.id, { onDelete: "set null" }),
+    /** Nome da equipe na hora do registro, ou "Público". */
+    about: text("about").notNull(),
+    kind: text("kind").$type<ConductKind>().notNull(),
+    action: text("action").$type<ConductAction>().notNull(),
+    note: text("note").notNull(),
+    byLabel: text("by_label").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("conduct_reports_event_idx").on(t.eventId, t.createdAt)],
+);
+
+/* ------------------------------------------- página pública */
+
+/** /evento/SLUG. Só existe para o público enquanto estiver publicada. */
+export const eventPage = pgTable("event_page", {
+  eventId: uuid("event_id")
+    .primaryKey()
+    .references(() => events.id, { onDelete: "cascade" }),
+  slug: text("slug").notNull().unique(),
+  published: boolean("published").notNull().default(false),
+  config: jsonb("config").$type<PageConfig>().notNull(),
+});

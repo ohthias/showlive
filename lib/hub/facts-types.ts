@@ -12,6 +12,8 @@ export interface HubFacts {
   /** Credenciamento: equipes que já chegaram e quantas estão com tudo conferido. */
   checkin: { arrived: number; ready: number };
   schedule: { exists: boolean; published: boolean };
+  /** Página pública do evento no ar. */
+  page: boolean;
 }
 
 export interface JudgingFacts {

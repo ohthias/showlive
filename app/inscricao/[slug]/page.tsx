@@ -26,7 +26,7 @@ export default async function RegistrationPage({ params }: { params: Promise<{ s
           {CLOSED[page.closed]}
         </p>
       ) : (
-        <RegistrationForm slug={slug} vacancies={page.vacancies} closesAt={page.closesAt} />
+        <RegistrationForm slug={slug} eventName={page.name} config={page.form} conduct={page.conduct} vacancies={page.vacancies} closesAt={page.closesAt} />
       )}
     </>
   );

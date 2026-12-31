@@ -1,5 +1,7 @@
 /** Inscrição de equipes: tipos e regras puras, usadas pela página pública e pelo Hub. */
 
+import { asksForPeople, DEFAULT_FORM, readAnswers, type Answer, type CoreField, type FormConfig } from "./form";
+
 export type RegistrationStatus = "pending" | "approved" | "waitlist" | "rejected" | "withdrawn";
 
 export const REGISTRATION_STATUS: Record<RegistrationStatus, { label: string; team: string }> = {
@@ -19,8 +21,10 @@ export interface RegistrationInput {
   contactPhone: string | null;
   people: number | null;
   note: string;
+  answers: Answer[];
+  /** Versão do código de conduta aceita (null = o evento não pede). */
+  conductVersion: number | null;
 }
-export type RegistrationField = keyof RegistrationInput;
 
 const clean = (v: unknown, max: number) =>
   String(v ?? "")
@@ -28,26 +32,47 @@ const clean = (v: unknown, max: number) =>
     .trim()
     .slice(0, max);
 
-/** Limpa e valida o formulário. A tela mostra cada problema no campo certo. */
-export function readRegistration(raw: Record<string, unknown>): { data: RegistrationInput; problems: Partial<Record<RegistrationField, string>> } {
-  const people = clean(raw.people, 6);
+/** Frase que acompanha a lista de participantes: há nomes de menores de idade nela. */
+export const PEOPLE_CONSENT = "Tenho autorização dos participantes, e dos responsáveis pelos menores de idade, para enviar estes nomes à organização.";
+
+/**
+ * Limpa e valida o formulário conforme o que a organização pede. A tela mostra
+ * cada problema no campo certo; a chave é o campo fixo ou o id da pergunta.
+ */
+export function readRegistration(
+  raw: Record<string, unknown>,
+  form: FormConfig = DEFAULT_FORM,
+  conductVersion: number | null = null,
+): { data: RegistrationInput; problems: Record<string, string> } {
+  const asked = (f: CoreField) => (form.core[f] === "off" ? "" : raw[f]);
+  const people = clean(asked("people"), 6);
   const n = Number(people);
+  const { answers, problems: answerProblems } = readAnswers(form, raw.answers);
   const data: RegistrationInput = {
     name: clean(raw.name, 60),
-    number: clean(raw.number, 12) || null,
-    organization: clean(raw.organization, 80) || null,
+    number: clean(asked("number"), 12) || null,
+    organization: clean(asked("organization"), 80) || null,
     contactName: clean(raw.contactName, 60),
     contactEmail: clean(raw.contactEmail, 120).toLowerCase(),
-    contactPhone: clean(raw.contactPhone, 30) || null,
+    contactPhone: clean(asked("contactPhone"), 30) || null,
     people: people ? n : null,
-    note: clean(raw.note, 300),
+    note: clean(asked("note"), 300),
+    answers,
+    conductVersion,
   };
-  const problems: Partial<Record<RegistrationField, string>> = {};
+  const problems: Record<string, string> = {};
+  for (const k of Object.keys(form.core) as CoreField[]) if (form.core[k] === "required" && !data[k]) problems[k] = "Preencha este campo.";
   if (data.name.length < 2) problems.name = "Escreva o nome da equipe.";
   if (data.number && !/^\d+$/.test(data.number)) problems.number = "Use só números.";
   if (data.contactName.length < 2) problems.contactName = "Escreva o nome de quem responde pela equipe.";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.contactEmail)) problems.contactEmail = "Confira o e-mail.";
   if (people && (!Number.isInteger(n) || n < 1 || n > 200)) problems.people = "Use um número de 1 a 200.";
+  Object.assign(problems, answerProblems);
+  if (asksForPeople(form) && answers.some((a) => a.type === "members") && raw.peopleConsent !== true)
+    problems.peopleConsent = "Confirme a autorização para enviar os nomes.";
+  // O texto pode ter mudado com a página aberta: vale o aceite da versão atual.
+  if (conductVersion !== null && raw.conduct !== conductVersion)
+    problems.conduct = raw.conduct ? "O código de conduta mudou. Leia de novo e aceite." : "Leia e aceite o código de conduta.";
   return { data, problems };
 }
 

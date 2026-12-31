@@ -3,6 +3,7 @@ import { RegistrationManager } from "@/components/registration/RegistrationManag
 import { getDb } from "@/db/client";
 import { teams } from "@/db/schema";
 import { loadHubEvent } from "@/lib/live/hub-data";
+import { publicConduct } from "@/lib/conduct/store";
 import { listRegistrations, loadRegistration } from "@/lib/registration/store";
 
 export const dynamic = "force-dynamic";
@@ -12,9 +13,10 @@ export default async function RegistrationsPage({ params }: { params: Promise<{ 
   const { eventId } = await params;
   const { event, role } = await loadHubEvent(eventId, "admin");
   const db = await getDb();
-  const [r, rows, [{ n }]] = await Promise.all([
+  const [r, rows, conduct, [{ n }]] = await Promise.all([
     loadRegistration(db, event.id),
     listRegistrations(db, event.id),
+    publicConduct(db, event.id),
     db.select({ n: count() }).from(teams).where(eq(teams.eventId, event.id)),
   ]);
   return (
@@ -35,6 +37,8 @@ export default async function RegistrationsPage({ params }: { params: Promise<{ 
         rulesUrl: r.rulesUrl,
         contact: r.contact,
       }}
+      form={r.form}
+      conduct={conduct}
       teams={n}
       rows={rows.map(({ token: _t, eventId: _e, createdAt, decidedAt: _d, ...x }) => ({ ...x, createdAt: createdAt.toISOString() }))}
     />

@@ -2,14 +2,17 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { eventRegistration, events, teamRegistrations, teams } from "@/db/schema";
 import { isLinkSlug, linkSlug } from "@/lib/codes/link-slug";
+import { publicConduct } from "@/lib/conduct/store";
+import { publishedSlug } from "@/lib/page/store";
 import { MAX_TEAMS } from "@/lib/competition/team-list";
+import { DEFAULT_FORM } from "./form";
 import { closedReason, vacancies, type RegistrationInput, type RegistrationStatus } from "./registration";
 
 export const DEFAULT_REGISTRATION = { open: false, autoApprove: false, maxTeams: null, closesAt: null, info: "", rulesUrl: null, contact: "" };
 
 export async function loadRegistration(db: Db, eventId: string) {
   const [row] = await db.select().from(eventRegistration).where(eq(eventRegistration.eventId, eventId)).limit(1);
-  return row ?? { eventId, slug: null as string | null, ...DEFAULT_REGISTRATION };
+  return { ...(row ?? { eventId, slug: null as string | null, ...DEFAULT_REGISTRATION }), form: row?.form ?? DEFAULT_FORM };
 }
 
 type Values = Partial<Omit<typeof eventRegistration.$inferInsert, "eventId" | "slug">>;
@@ -36,11 +39,15 @@ export async function publicRegistration(db: Db, slug: string, now = Date.now())
     .limit(1);
   if (!row) return null;
   const { r, event } = row;
+  const [conduct, pageSlug] = await Promise.all([publicConduct(db, event.id), publishedSlug(db, event.id)]);
   return {
     eventId: event.id,
     name: event.name,
     startsAt: event.startsAt?.toISOString() ?? null,
     location: event.location,
+    form: r.form ?? DEFAULT_FORM,
+    conduct,
+    pageSlug,
     info: r.info,
     rulesUrl: r.rulesUrl,
     contact: r.contact,

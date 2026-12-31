@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 
 /** QR com o link do evento. Ocupa o tamanho que `className` der. */
-export function QrCode({ code, fg, bg, className = "size-24" }: { code: string; fg: string; bg: string; className?: string }) {
+export function QrCode({ code, path = `/e/${code}`, fg, bg, className = "size-24" }: { code: string; path?: string; fg: string; bg: string; className?: string }) {
   const [svg, setSvg] = useState("");
-  const url = typeof window !== "undefined" ? `${window.location.origin}/e/${code}` : `/e/${code}`;
+  const url = typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
   useEffect(() => {
     let active = true;
     // A biblioteca só é baixada quando há um QR na tela.

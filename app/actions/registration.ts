@@ -8,6 +8,7 @@ import { cleanText, run, UserError } from "@/lib/auth/action";
 import { MAX_TEAMS } from "@/lib/competition/team-list";
 import { parseStartsAt } from "@/lib/events/input";
 import { nudge } from "@/lib/live/live-hub";
+import { sanitizeForm, type FormConfig } from "@/lib/registration/form";
 import { readRegistration, readRulesUrl, type RegistrationSettings } from "@/lib/registration/registration";
 import {
   approveRegistration,
@@ -46,7 +47,7 @@ export async function submitRegistration(slug: string, raw: Record<string, unkno
     if (!page) throw new UserError("Esta página de inscrição não existe mais.");
     // Campo escondido que só robôs preenchem.
     if (raw?.site) throw new UserError("Não foi possível enviar. Recarregue a página e tente de novo.");
-    const { data, problems } = readRegistration(raw ?? {});
+    const { data, problems } = readRegistration(raw ?? {}, page.form, page.conduct?.version ?? null);
     const first = Object.values(problems)[0];
     if (first) throw new UserError(first);
     if (await tooMany()) throw new UserError("Muitas inscrições seguidas desta rede. Tente de novo em uma hora ou fale com a organização.");
@@ -105,6 +106,22 @@ export async function saveRegistrationSettings(eventId: string, input: Registrat
       contact: cleanText(input.contact, 120),
     });
     revalidatePath(`/hub/${eventId}`, "layout");
+    return null;
+  });
+}
+
+/** Só o formulário: quem já se inscreveu continua com as respostas que deu. */
+export async function saveRegistrationForm(eventId: string, input: FormConfig) {
+  return run(async () => {
+    await requireEventRole(eventId, "admin");
+    let form: FormConfig;
+    try {
+      form = sanitizeForm(input);
+    } catch (err) {
+      throw new UserError((err as Error).message);
+    }
+    await saveRegistration(await getDb(), eventId, { form });
+    revalidatePath(`/hub/${eventId}/inscricoes`);
     return null;
   });
 }

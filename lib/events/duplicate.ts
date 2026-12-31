@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { accessCodes, eventMembers, eventSettings, events, judgingRooms, rounds, rubrics, teams, type EventRow } from "@/db/schema";
+import { linkSlug } from "@/lib/codes/link-slug";
+import { accessCodes, eventConduct, eventMembers, eventPage, eventRegistration, eventSettings, events, judgingRooms, rounds, rubrics, teams, type EventRow } from "@/db/schema";
 
 export interface DuplicateOptions {
   name: string;
@@ -18,7 +19,7 @@ export interface DuplicateOptions {
  */
 export async function duplicateEvent(db: Db, source: EventRow, owner: { userId: string; email: string; name: string | null }, o: DuplicateOptions): Promise<string> {
   const id = source.id;
-  const [settings, roundRows, codeRows, teamRows, rubricRows, roomRows, memberRows] = await Promise.all([
+  const [settings, roundRows, codeRows, teamRows, rubricRows, roomRows, memberRows, [reg], [conduct], [page]] = await Promise.all([
     db.select().from(eventSettings).where(eq(eventSettings.eventId, id)).limit(1),
     db.select().from(rounds).where(eq(rounds.eventId, id)).orderBy(asc(rounds.position)),
     db.select().from(accessCodes).where(eq(accessCodes.eventId, id)).orderBy(asc(accessCodes.createdAt)),
@@ -26,6 +27,9 @@ export async function duplicateEvent(db: Db, source: EventRow, owner: { userId: 
     o.judging ? db.select().from(rubrics).where(eq(rubrics.eventId, id)).orderBy(asc(rubrics.position)) : Promise.resolve([]),
     o.judging ? db.select().from(judgingRooms).where(eq(judgingRooms.eventId, id)).orderBy(asc(judgingRooms.createdAt)) : Promise.resolve([]),
     o.members ? db.select().from(eventMembers).where(eq(eventMembers.eventId, id)) : Promise.resolve([]),
+    db.select().from(eventRegistration).where(eq(eventRegistration.eventId, id)).limit(1),
+    db.select().from(eventConduct).where(eq(eventConduct.eventId, id)).limit(1),
+    db.select().from(eventPage).where(eq(eventPage.eventId, id)).limit(1),
   ]);
 
   const [created] = await db
@@ -83,6 +87,10 @@ export async function duplicateEvent(db: Db, source: EventRow, owner: { userId: 
         }),
       );
     } else inserts.push(db.insert(eventSettings).values({ eventId }));
+    // Formulário, conduta e página vão com endereço novo e fora do ar: nada é publicado sem querer.
+    if (reg) inserts.push(db.insert(eventRegistration).values({ ...reg, eventId, slug: linkSlug(), open: false, closesAt: null }));
+    if (conduct) inserts.push(db.insert(eventConduct).values({ ...conduct, eventId, version: 1 }));
+    if (page) inserts.push(db.insert(eventPage).values({ eventId, slug: linkSlug(), published: false, config: { ...page.config, show: { ...page.config.show, result: false } } }));
     if (roundRows.length) inserts.push(db.insert(rounds).values(roundRows.map((r) => ({ ...r, id: idFor(r.id), eventId }))));
     if (codeRows.length)
       inserts.push(

@@ -153,6 +153,14 @@ function preparation({ snapshot: s, facts, isAdmin }: ThreadInput): Thread {
       action: { label: "Preparar", href: `${base}/avaliacao${!rubrics ? "/rubricas" : !rooms ? "/salas" : ""}` },
     },
     {
+      id: "page",
+      label: "Página do evento",
+      done: facts.page,
+      optional: true,
+      detail: facts.page ? "No ar para as equipes e as famílias." : "Um endereço para divulgar: data, local, regras e equipes.",
+      action: { label: facts.page ? "Abrir" : "Montar", href: `${base}/pagina` },
+    },
+    {
       id: "schedule",
       label: "Cronograma",
       done: facts.schedule.exists,

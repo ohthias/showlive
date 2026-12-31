@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { EventWhen } from "@/components/hub/EventWhen";
 import type { PublicRegistration } from "@/lib/registration/store";
 
@@ -6,6 +7,11 @@ export function EventHead({ page }: { page: PublicRegistration }) {
     <div>
       <h1 className="stage-display break-words text-3xl sm:text-4xl">{page.name}</h1>
       <EventWhen startsAt={page.startsAt} location={page.location} className="mt-2 text-sm" />
+      {page.pageSlug && (
+        <Link href={`/evento/${page.pageSlug}`} className="link mt-2 inline-block text-sm font-semibold">
+          Conhecer o evento
+        </Link>
+      )}
     </div>
   );
 }
