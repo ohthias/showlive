@@ -213,8 +213,7 @@ se alguém gravou antes, `mutate.ts` relê e aplica de novo. Horários são minu
 dentro de um dia (`day_id` + `start_min`), no fuso do evento. Ao mudar o que é
 público, mantenha `tests/schedule.test.ts` passando.
 
-Instalação: `node cronograma.instalar.mjs` na raiz e depois a migração
-`drizzle/0012_schedule.sql`.
+Migração: `drizzle/0012_schedule.sql`.
 
 ## Discursos
 
@@ -238,8 +237,7 @@ isso, `readySpeech` a troca por "leia o nome no envelope", mesmo se o nome foi
 digitado no meio do texto. Ao mexer nisso, mantenha `tests/speeches.test.ts`
 passando.
 
-Instalação: `node discursos.instalar.mjs` na raiz e depois a migração
-`drizzle/0013_speeches.sql`.
+Migração: `drizzle/0013_speeches.sql`.
 
 ## Duplicar, credenciar e atender
 
@@ -256,8 +254,7 @@ Instalação: `node discursos.instalar.mjs` na raiz e depois a migração
   evento no hub, assume e resolve. Um pedido ativo por mesa ou sala. Só com o
   evento ao vivo, e nunca aparece no telão.
 
-Instalação: `node novidades.instalar.mjs` na raiz e depois a migração
-`drizzle/0014_event_tools.sql`.
+Migração: `drizzle/0014_event_tools.sql`.
 
 ## Rubricas para voluntários
 
@@ -273,8 +270,7 @@ ficha. Funciona em preparação e ao vivo; desativar troca o endereço.
 - Equipe sem sessão ganha uma sem sala nem horário, que o **Gerar cronograma**
   aproveita (`lib/judging/sheets.ts`).
 
-Instalação: `node rubricas.instalar.mjs` na raiz e depois a migração
-`drizzle/0015_rubric_links.sql`.
+Migração: `drizzle/0015_rubric_links.sql`.
 
 ## Hub: fio, funções e criação
 
@@ -295,8 +291,7 @@ O Hub responde "o que precisa de mim agora?" com o modelo da Bancada do RoboStag
 - **API** `GET` e `POST /api/v1/events`: chamada pelo servidor do RoboStage com o
   token do Clerk em `Authorization: Bearer`. Contrato em `lib/api/events.ts`.
 
-Instalação: `node hub.instalar.mjs` na raiz e depois a migração
-`drizzle/0017_event_details.sql`.
+Migração: `drizzle/0017_event_details.sql`.
 
 ## Resumo pós-evento
 
@@ -311,8 +306,7 @@ imprimir em PDF. Antes de encerrar, o resumo aparece como parcial.
 - Cronograma, credenciamento e chamados são opcionais: sem as tabelas deles, o
   resumo segue com o resto.
 
-Instalação: `node resumo.instalar.mjs` na raiz e depois a migração
-`drizzle/0016_recap_notes.sql`.
+Migração: `drizzle/0016_recap_notes.sql`.
 
 ## Estilo do telão
 

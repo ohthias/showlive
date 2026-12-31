@@ -41,7 +41,7 @@ export function CeremonyBuilder({ deck, sources, teams, theme, season, onBuild, 
 
   return (
     <Panel title="Montar a cerimônia">
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className="text-sm font-semibold">Modelo da temporada</legend>
         <p className="mb-3 text-xs text-base-content/70">Traz o cenário, as frases e os prêmios oficiais do programa. Tudo pode ser mudado depois.</p>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
@@ -64,8 +64,8 @@ export function CeremonyBuilder({ deck, sources, teams, theme, season, onBuild, 
         </div>
       </fieldset>
 
-      <div className="mt-6 grid gap-6 border-t border-base-300 pt-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <fieldset>
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 border-t border-base-300 pt-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <fieldset className="min-w-0">
           <legend className="text-sm font-semibold">Prêmios, na ordem de entrega</legend>
           <p className="mb-3 text-xs text-base-content/70">As vencedoras vêm dos resultados de agora. Os demais prêmios você preenche no editor.</p>
           <ol className="divide-y divide-base-300 rounded-lg border border-base-300">
@@ -104,7 +104,7 @@ export function CeremonyBuilder({ deck, sources, teams, theme, season, onBuild, 
           </ol>
         </fieldset>
         <div className="space-y-6">
-          <fieldset>
+          <fieldset className="min-w-0">
             <legend className="mb-2 text-sm font-semibold">Quem sobe ao palco</legend>
             <div className="join">
               {([3, 1] as const).map((p) => (
@@ -114,7 +114,7 @@ export function CeremonyBuilder({ deck, sources, teams, theme, season, onBuild, 
               ))}
             </div>
           </fieldset>
-          <fieldset className="space-y-2">
+          <fieldset className="min-w-0 space-y-2">
             <legend className="mb-2 text-sm font-semibold">Roteiro</legend>
             {(Object.keys(CEREMONIES) as CeremonyTemplate[]).map((t) => (
               <label key={t} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${template === t ? "border-primary bg-primary/10" : "border-base-300"}`}>
