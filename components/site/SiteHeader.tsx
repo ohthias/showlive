@@ -19,12 +19,12 @@ export function SiteHeader() {
         </div>
 
         <nav className="ml-6 hidden items-center gap-0.5 md:flex" aria-label="Principal">
-          <a href="#como-funciona" className={link}>
+          <Link href="/#como-funciona" className={link}>
             Como funciona
-          </a>
-          <a href="#recursos" className={link}>
+          </Link>
+          <Link href="/recursos" className={link}>
             Recursos
-          </a>
+          </Link>
           <Link href="/entrar" className={link}>
             <KeyRound size={15} />
             Tenho um código
@@ -55,6 +55,7 @@ export function SiteHeader() {
 export function SiteFooter() {
   const rs = process.env.NEXT_PUBLIC_ROBOSTAGE_URL ?? "https://www.robostage.com.br";
   const links = [
+    { label: "Recursos", href: "/recursos" },
     { label: "RoboStage", href: rs },
     { label: "Pontuador FLL", href: `${rs}/fll/score` },
     { label: "Timers", href: `${rs}/fll/timers` },

@@ -305,6 +305,9 @@ export default function Home() {
                 );
               })}
             </div>
+            <ButtonLink href="/recursos" tone="ghost" shape="rounded" className="mt-8" iconRight={<ArrowRight size={18} />}>
+              Ver cada recurso com imagens
+            </ButtonLink>
           </div>
         </Section>
 
