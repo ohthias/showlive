@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { Clapperboard, Megaphone, PartyPopper, Repeat, Send, Settings2, TriangleAlert, Video, VideoOff, X } from "lucide-react";
 import { setLiveScene, setRotation } from "@/app/actions/creator";
@@ -8,6 +8,7 @@ import { clearMessage, postMessage, updateCamera } from "@/app/actions/settings"
 import { MAX_SCENES, rotationScenes, type ScenesState } from "@/lib/live/scenes";
 import { Panel, Tag } from "@/components/ui/brand";
 import { useToast } from "@/components/ui/Toast";
+import type { LiveSettings } from "@/lib/live/live-types";
 import { useServerClock } from "@/hooks/useLiveEvent";
 import { MESSAGE_DURATIONS, MESSAGE_MAX, messageVisible, TONES, type CameraSettings, type ScreenMessage, type ScreenMessageTone } from "@/lib/live/screen";
 
@@ -18,11 +19,43 @@ const TONE_CLS: Record<ScreenMessageTone, string> = {
   celebrate: "border-accent bg-accent/15",
 };
 
+/** Tudo o que muda o telão na hora, num painel só. */
+export function ScreenDesk({ eventId, settings, clockOffset }: { eventId: string; settings: LiveSettings; clockOffset: number }) {
+  return (
+    <Panel
+      title="Telão"
+      action={
+        <Link href={`/hub/${eventId}/creator`} className="btn btn-ghost btn-xs">
+          <Clapperboard size={13} /> Creator
+        </Link>
+      }
+    >
+      <div className="-my-4 divide-y divide-base-300">
+        <SceneQuickSwitch eventId={eventId} scenes={settings.scenes} />
+        <ScreenMessageBox eventId={eventId} current={settings.screenMessage} clockOffset={clockOffset} />
+        <CameraQuickToggle eventId={eventId} camera={settings.camera} />
+      </div>
+    </Panel>
+  );
+}
+
+function Part({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="py-4">
+      <div className="mb-2 flex min-h-6 items-center justify-between gap-3">
+        <h3 className="text-sm font-bold">{title}</h3>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 /**
  * Aviso no telão: mostra o que está no ar agora e permite trocar ou tirar.
  * Só existe um aviso por vez — enviar outro substitui o atual.
  */
-export function ScreenMessageBox({ eventId, current, clockOffset }: { eventId: string; current: ScreenMessage | null; clockOffset: number }) {
+function ScreenMessageBox({ eventId, current, clockOffset }: { eventId: string; current: ScreenMessage | null; clockOffset: number }) {
   const [text, setText] = useState("");
   const [tone, setTone] = useState<ScreenMessageTone>("info");
   const [minutes, setMinutes] = useState(0);
@@ -44,7 +77,7 @@ export function ScreenMessageBox({ eventId, current, clockOffset }: { eventId: s
   };
 
   return (
-    <Panel kicker="/ TELÃO" title="Aviso no telão" action={<Megaphone size={16} className="text-base-content/40" />}>
+    <Part title="Aviso">
       {live ? (
         <div className={`mb-4 flex items-start gap-3 rounded-tl-xl rounded-br-xl border-2 p-3 ${TONE_CLS[live.tone]}`}>
           <Icon size={18} className="mt-0.5 shrink-0" />
@@ -72,7 +105,7 @@ export function ScreenMessageBox({ eventId, current, clockOffset }: { eventId: s
           </button>
         </div>
       ) : (
-        <p className="mb-3 text-xs text-base-content/55">Nenhum aviso no telão agora.</p>
+        <p className="mb-2 text-xs text-base-content/65">Nenhum no ar agora.</p>
       )}
       <form onSubmit={send} className="space-y-2">
         <div className="flex gap-2">
@@ -118,18 +151,17 @@ export function ScreenMessageBox({ eventId, current, clockOffset }: { eventId: s
           </span>
         </div>
       </form>
-    </Panel>
+    </Part>
   );
 }
 
 /** Liga/desliga a câmera do telão sem sair da visão geral. */
-export function CameraQuickToggle({ eventId, camera }: { eventId: string; camera: CameraSettings }) {
+function CameraQuickToggle({ eventId, camera }: { eventId: string; camera: CameraSettings }) {
   const [pending, start] = useTransition();
   const { addToast } = useToast();
   const configured = camera.source === "local" || !!camera.url;
   return (
-    <Panel
-      kicker="/ TELÃO"
+    <Part
       title="Câmera"
       action={
         <Link href={`/hub/${eventId}/creator?aba=exibicao#camera`} className="btn btn-ghost btn-xs">
@@ -162,7 +194,7 @@ export function CameraQuickToggle({ eventId, camera }: { eventId: string; camera
           }
         />
       </div>
-    </Panel>
+    </Part>
   );
 }
 
@@ -170,7 +202,7 @@ export function CameraQuickToggle({ eventId, camera }: { eventId: string; camera
  * Troca rápida de cena na Visão geral. Os dados chegam pelo snapshot ao vivo,
  * então o destaque acompanha quem trocar a cena em outro aparelho.
  */
-export function SceneQuickSwitch({ eventId, scenes }: { eventId: string; scenes: ScenesState }) {
+function SceneQuickSwitch({ eventId, scenes }: { eventId: string; scenes: ScenesState }) {
   const [pending, start] = useTransition();
   const { addToast } = useToast();
   const cut = (id: string | null) =>
@@ -180,18 +212,15 @@ export function SceneQuickSwitch({ eventId, scenes }: { eventId: string; scenes:
     });
   const options = [{ id: null as string | null, name: "Automática" }, ...scenes.items.map((s) => ({ id: s.id as string | null, name: s.name }))];
   return (
-    <Panel
-      kicker="/ TELÃO"
+    <Part
       title="Cena no ar"
-      action={
-        <Link href={`/hub/${eventId}/creator?aba=cenas`} className="btn btn-ghost btn-xs">
-          <Clapperboard size={13} /> Creator
-        </Link>
-      }
     >
       {scenes.items.length === 0 ? (
         <p className="text-sm text-base-content/60">
-          Crie até {MAX_SCENES} cenas no Creator (líderes, intervalo, pódio, cena livre…) e troque o telão com um clique.
+          <Link href={`/hub/${eventId}/creator?aba=cenas`} className="link">
+            Crie até {MAX_SCENES} cenas
+          </Link>{" "}
+          (líderes, intervalo, pódio…) e troque o telão com um clique.
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">
@@ -229,6 +258,6 @@ export function SceneQuickSwitch({ eventId, scenes }: { eventId: string; scenes:
           )}
         </div>
       )}
-    </Panel>
+    </Part>
   );
 }

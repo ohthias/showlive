@@ -54,7 +54,7 @@ export async function removeEventTemplate(db: Db, ownerId: string, id: string) {
 }
 
 /** O que a tela precisa para mostrar um template: a configuração inteira fica no servidor. */
-export function summarizeTemplate({ id, name, description, blueprint: b, updatedAt }: Row) {
+export function summarizeTemplate({ id, name, description, blueprint: b, updatedAt }: Pick<Row, "id" | "name" | "description" | "blueprint" | "updatedAt">) {
   const label = formatLabel({ format: b.format, season: b.season, challenge: b.challenge });
   return {
     id,

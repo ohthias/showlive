@@ -1,5 +1,6 @@
 import "server-only";
 import { getDb } from "@/db/client";
+import { loadReadyTemplates } from "@/lib/events/ready-templates";
 import { loadEventTemplates, summarizeTemplate } from "@/lib/events/templates";
 import { allCriteria } from "@/lib/judging/rubric";
 import { RUBRIC_PRESET_GROUPS, suggestedPresetGroup } from "@/lib/judging/rubric-presets";
@@ -18,6 +19,7 @@ const suggested = Object.fromEntries(FORMATS.map((f) => [f, suggestedPresetGroup
 export async function loadCreateOptions(userId: string) {
   const db = await getDb();
   const [prefs, challenges, rubrics, eventTemplates] = await Promise.all([loadPrefs(userId), loadTemplates(userId), loadRubricTemplates(db, userId), loadEventTemplates(db, userId)]);
+  const ready = await loadReadyTemplates(db, prefs);
   return {
     prefs,
     rubricGroups,
@@ -25,6 +27,8 @@ export async function loadCreateOptions(userId: string) {
     templates: challenges.map((t) => ({ id: t.id, name: t.name, type: t.type, alliance: !!t.definition.alliance })),
     rubricTemplates: rubrics.map((t) => ({ id: t.id, name: t.name, criteria: allCriteria(t.definition).length })),
     eventTemplates: eventTemplates.map(summarizeTemplate),
+    /** Pré-prontos do ShowLive. */
+    readyTemplates: ready.map(summarizeTemplate),
   };
 }
 export type CreateOptions = Awaited<ReturnType<typeof loadCreateOptions>>;

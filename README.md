@@ -83,6 +83,12 @@ guarda a própria cópia: mudar ou apagar um template não mexe em evento.
   data, notas, partidas, inscrições recebidas nem códigos. Nasce em **Novo
   template**, no botão **Template** da lista de eventos ou em Configurações do
   evento, onde também dá para salvar por cima de um que já existe. Até 30.
+- **Pré-prontos** — nove eventos do ShowLive (Regional FLL, Etapa OBR, Copa de
+  seguidor de linha...), em `lib/events/ready-templates.ts`. Não ficam no
+  banco: são montados na hora pelas regras de Novo evento, com o id
+  `pronto:nome`. Da conta usam só temporada, local, organização e contato.
+  Para mudar um, a pessoa guarda uma cópia. Modelo novo é um item em
+  `READY_TEMPLATES`; o teste cria um evento com cada um.
 - **Rubricas** — escala, critérios e pesos. Do zero, de um modelo pronto ou do
   marcador ao lado de uma rubrica do evento. Até 50.
 - **Desafios** — os do construtor. Até 50.
@@ -92,6 +98,13 @@ Criar, duplicar e usar template passam pela mesma configuração
 (`lib/events/blueprint.ts`). Configuração nova de evento que deva ir junto
 entra em `snapshotEvent` e em `createFromBlueprint`. Na API, o campo é
 `eventTemplateId`, e o catálogo traz a lista em `eventTemplates`.
+
+## Painel do evento
+
+`/hub/:id` mostra, nesta ordem: a etapa da vez, as outras etapas, o que espera
+por você, os números do dia e os blocos das funções ligadas. Na preparação e
+no encerramento, `optional` em `lib/hub/thread.ts` separa "Obrigatório" de "Se
+quiser". No celular, o botão **Todas** abre o menu inteiro.
 
 ## Novo evento
 

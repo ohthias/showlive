@@ -26,11 +26,13 @@ type Keys<T> = { [K in keyof UserPrefs]-?: UserPrefs[K] extends T ? K : never }[
 export function GeneralSettings({
   initial,
   eventTemplates,
+  readyTemplates,
   account,
   robostage,
 }: {
   initial: UserPrefs;
   eventTemplates: { id: string; name: string }[];
+  readyTemplates: { id: string; name: string }[];
   account: { name: string | null; email: string; eventTemplates: number; rubricTemplates: number; challengeTemplates: number };
   robostage: string;
 }) {
@@ -111,7 +113,7 @@ export function GeneralSettings({
             {select(
               "defaultEventTemplate",
               "Começar",
-              [["", "Do zero"], ...eventTemplates.map((t) => [t.id, `Do template “${t.name}”`] as const)],
+              [["", "Do zero"], ...eventTemplates.map((t) => [t.id, `Do template “${t.name}”`] as const), ...readyTemplates.map((t) => [t.id, `Do pré-pronto “${t.name}”`] as const)],
               "Um template tem as próprias regras: as opções abaixo valem para quem começa do zero.",
             )}
             {select("defaultFormat", "Liga", [

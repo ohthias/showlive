@@ -67,6 +67,7 @@ export function CreateEventButton({
   suggested,
   rubricTemplates,
   eventTemplates,
+  readyTemplates,
   mode = "event",
   quiet = false,
   label,
@@ -116,7 +117,9 @@ export function CreateEventButton({
   const [themeId, setThemeId] = useState("");
 
   const list = useMemo(() => parseTeamList(teamsText), [teamsText]);
-  const template = making ? eventTemplates.find((t) => t.id === templateId) : undefined;
+  const template = making ? [...eventTemplates, ...readyTemplates].find((t) => t.id === templateId) : undefined;
+  const ready = !!template && readyTemplates.includes(template);
+  const shelf = ready ? readyTemplates : eventTemplates;
   // null = ainda não escolheu: vale o sugerido para o formato. "" = nenhum modelo pronto.
   const groupId = rubricGroup ?? suggested[format];
   const group = rubricGroups.find((g) => g.id === groupId);
@@ -125,7 +128,7 @@ export function CreateEventButton({
   const tooMany = list.teams.length > MAX_TEAMS;
 
   const applyTemplate = (id: string | null) => {
-    const t = eventTemplates.find((x) => x.id === id);
+    const t = [...eventTemplates, ...readyTemplates].find((x) => x.id === id);
     setTemplateId(t?.id ?? null);
     setLocation(t ? (t.location ?? "") : prefs.defaultLocation);
     setMaxTeams(t?.maxTeams ? String(t.maxTeams) : "");
@@ -279,19 +282,23 @@ export function CreateEventButton({
           />
         ) : (
           <>
-            {making && eventTemplates.length > 0 && (
+            {making && (
               <FieldGroup legend="Começar">
                 <Tabs
-                  value={template ? "template" : "zero"}
-                  onChange={(v) => applyTemplate(v === "template" ? (eventTemplates.find((t) => t.id === prefs.defaultEventTemplate) ?? eventTemplates[0]).id : null)}
+                  value={!template ? "zero" : ready ? "ready" : "mine"}
+                  onChange={(v) => {
+                    const list = v === "ready" ? readyTemplates : v === "mine" ? eventTemplates : [];
+                    applyTemplate((list.find((t) => t.id === prefs.defaultEventTemplate) ?? list[0])?.id ?? null);
+                  }}
                   tabs={[
                     ["zero", "Do zero"],
-                    ["template", `Meus templates (${eventTemplates.length})`],
+                    ["ready", "Pré-prontos"],
+                    ...(eventTemplates.length ? ([["mine", `Meus templates (${eventTemplates.length})`]] as ["mine", string][]) : []),
                   ]}
                 />
                 {template && (
                   <Options label="Template" className="mt-3 max-h-64 overflow-y-auto p-0.5">
-                    {eventTemplates.map((t) => (
+                    {shelf.map((t) => (
                       <OptionCard
                         key={t.id}
                         active={t.id === template.id}
@@ -457,7 +464,7 @@ export function CreateEventButton({
 
             {template && (
               <DialogNote icon={<LayoutTemplate size={16} />}>
-                <b>Vem do template:</b> {[...templateFacts(template), "visual do telão", ...template.parts].join(", ")}. A página, a planta e as inscrições começam fora do ar.
+                <b>Vem do template:</b> {[...templateFacts(template), "visual do telão", ...template.parts].join(", ")}. Nada vai ao público antes da hora, e tudo muda depois de criar.
               </DialogNote>
             )}
 

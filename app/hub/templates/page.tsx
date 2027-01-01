@@ -4,7 +4,7 @@ import { ArrowLeft, LayoutTemplate, ListChecks, Plus, Ruler, Scale, Swords, Time
 import { getDb } from "@/db/client";
 import { TemplateActions } from "@/components/challenge/TemplateActions";
 import { CreateEventButton } from "@/components/hub/CreateEventDialog";
-import { TemplateCardActions } from "@/components/templates/TemplateCardActions";
+import { ReadyTemplateActions, TemplateCardActions } from "@/components/templates/TemplateCardActions";
 import { cornerBtn, EmptyState, Panel } from "@/components/ui/brand";
 import { CHALLENGE_PRESETS, CHALLENGE_TYPES, type ChallengeType } from "@/lib/competition/challenge";
 import { templateFacts } from "@/lib/events/template-facts";
@@ -67,7 +67,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
         ))}
       </nav>
 
-      {tab.id === "eventos" && <EventTemplates list={options.eventTemplates} />}
+      {tab.id === "eventos" && <EventTemplates mine={options.eventTemplates} ready={options.readyTemplates} />}
       {tab.id === "rubricas" && <RubricTemplates list={rubrics} />}
       {tab.id === "desafios" && (
         <>
@@ -146,35 +146,67 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
   );
 }
 
-function EventTemplates({ list }: { list: EventTemplateSummary[] }) {
-  if (!list.length)
-    return (
-      <EmptyState
-        icon={<LayoutTemplate size={22} />}
-        title="Nenhum template de evento"
-        text="Monte um aqui, ou use o botão Template na lista de eventos para guardar a configuração de um que já existe."
-      />
-    );
+function EventTemplates({ mine, ready }: { mine: EventTemplateSummary[]; ready: EventTemplateSummary[] }) {
+  const readyPanel = (
+    <Panel kicker="/ MODELO SHOWLIVE" title="Pré-prontos">
+      <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {ready.map((t) => (
+          <EventCard key={t.id} t={t}>
+            <ReadyTemplateActions id={t.id} name={t.name} />
+          </EventCard>
+        ))}
+      </ul>
+    </Panel>
+  );
+  const minePanel = (
+    <Panel kicker={`/ ${mine.length} SALVOS`} title="Meus templates">
+      {mine.length === 0 ? (
+        <EmptyState
+          icon={<LayoutTemplate size={22} />}
+          title="Nenhum template de evento"
+          text="Guarde um pré-pronto, monte o seu, ou use o botão Template na lista de eventos para copiar um que já existe."
+        />
+      ) : (
+        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {mine.map((t) => (
+            <EventCard key={t.id} t={t}>
+              <TemplateCardActions kind="event" id={t.id} name={t.name} description={t.description} />
+            </EventCard>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+  // Quem já salvou vê os seus primeiro; quem está começando, os pré-prontos.
+  return mine.length ? (
+    <>
+      {minePanel}
+      {readyPanel}
+    </>
+  ) : (
+    <>
+      {readyPanel}
+      {minePanel}
+    </>
+  );
+}
+
+function EventCard({ t, children }: { t: EventTemplateSummary; children: React.ReactNode }) {
   return (
-    <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {list.map((t) => (
-        <li key={t.id} className={cardClass}>
-          <div className="flex items-start gap-3">
-            <span aria-hidden className="h-10 w-3 shrink-0 rounded-tl-md rounded-br-md" style={{ background: `linear-gradient(${t.colors[1]} 45%, ${t.colors[0]} 45%)` }} />
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate font-bold">{t.name}</h2>
-              <p className="truncate text-xs text-base-content/65">
-                {t.formatLabel}, {t.detail}
-              </p>
-            </div>
-          </div>
-          {t.description && <p className="mt-3 line-clamp-2 text-sm text-base-content/75">{t.description}</p>}
-          <p className="mt-3 text-sm text-base-content/75">{[...templateFacts(t), ...t.parts].join(", ")}</p>
-          {t.rubrics.length > 0 && <p className="mt-1 line-clamp-2 text-xs text-base-content/65">{t.rubrics.join(", ")}</p>}
-          <TemplateCardActions kind="event" id={t.id} name={t.name} description={t.description} />
-        </li>
-      ))}
-    </ul>
+    <li className={cardClass}>
+      <div className="flex items-start gap-3">
+        <span aria-hidden className="h-10 w-3 shrink-0 rounded-tl-md rounded-br-md" style={{ background: `linear-gradient(${t.colors[1]} 45%, ${t.colors[0]} 45%)` }} />
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate font-bold">{t.name}</h3>
+          <p className="truncate text-xs text-base-content/65">
+            {t.formatLabel}, {t.detail}
+          </p>
+        </div>
+      </div>
+      {t.description && <p className="mt-3 text-sm text-base-content/75">{t.description}</p>}
+      <p className="mt-2 text-xs text-base-content/65">{[...templateFacts(t), ...t.parts].join(", ")}</p>
+      {children}
+    </li>
   );
 }
 

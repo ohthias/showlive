@@ -14,6 +14,7 @@ import { THEME_PRESETS, themeForSeason } from "@/lib/live/themes";
 import { defaultLeague, type ObrLeague } from "@/lib/obr/obr";
 import { DEFAULT_PAGE } from "@/lib/page/page";
 import { createFromBlueprint, type EventBlueprint } from "./blueprint";
+import { isReadyId, loadReadyTemplate } from "./ready-templates";
 import { loadEventTemplate } from "./templates";
 import { EVENT_LIMITS, parseStartsAt, type CreateEventInput, type EventFormat } from "./input";
 
@@ -188,9 +189,10 @@ function findTheme(id: string | undefined) {
   return theme;
 }
 
-/** Configuração de um template salvo, com o que o pedido pode trocar. */
+/** Configuração de um template salvo ou pré-pronto, com o que o pedido pode trocar. */
 async function blueprintFromTemplate(db: Db, ownerId: string, raw: CreateEventInput): Promise<EventBlueprint> {
-  const tpl = await loadEventTemplate(db, ownerId, String(raw.eventTemplateId));
+  const id = String(raw.eventTemplateId);
+  const tpl = isReadyId(id) ? await loadReadyTemplate(db, id, await prefsOf(db, ownerId)) : await loadEventTemplate(db, ownerId, id);
   if (!tpl) throw new CreateEventError("Template de evento não encontrado.");
   const theme = findTheme(raw.themeId);
   return {
