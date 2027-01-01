@@ -1,15 +1,17 @@
 "use client";
 
-import { Globe, HeartHandshake, Lightbulb, ListChecks, MapPinned, Radar, UserPlus } from "lucide-react";
+import { CircleHelp, Globe, HeartHandshake, Lightbulb, ListChecks, MapPinned, Radar, UserPlus } from "lucide-react";
 import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ToolDialog } from "@/components/stage";
+import { guideHref } from "@/lib/guide/links";
 import { BookOpen, ChartNoAxesCombined, LifeBuoy, UserCheck, Mic, CalendarDays, ClipboardList, Gauge, KeyRound, LayoutGrid, Map as MapIcon, NotebookPen, Palette, Settings2, Sparkles, Swords, Trophy, Users } from "lucide-react";
 
-const ITEMS = [
+/** Seção nova precisa de explicação em lib/guide/features.ts (tests/guide.test.ts confere). */
+export const SECTIONS = [
   { href: "", label: "Visão geral", icon: Gauge, admin: false },
   { href: "/central", label: "Central", icon: Radar, admin: false },
   { href: "/fila", label: "Fila", icon: ListChecks, admin: false },
@@ -67,10 +69,12 @@ export function EventNav({ eventId, isAdmin, format, canEditScores = false }: { 
     nav.scrollTo({ left: el.offsetLeft - nav.clientWidth / 2 + el.offsetWidth / 2, behavior: "smooth" });
   }, [path]);
 
-  const items = ITEMS.filter(
+  const items = SECTIONS.filter(
     (i) => (isAdmin || !i.admin || ("scoresEditor" in i && canEditScores)) && (!("only" in i) || i.only === format) && (!("not" in i) || i.not !== format),
   ).sort((a, b) => groupOf(a.href) - groupOf(b.href));
   const isActive = (href: string) => (href ? path.startsWith(base + href) : path === base);
+  const current = items.find((i) => i.href && isActive(i.href));
+  const help = { href: guideHref(current?.href ?? ""), target: "_blank", "aria-label": `Como usar: ${current?.label ?? "Visão geral"} (abre em outra aba)` };
   const link = (active: boolean) =>
     `flex items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${
       active ? "bg-primary/10 text-primary" : "text-base-content/75 hover:bg-base-content/[0.05] hover:text-base-content"
@@ -97,6 +101,10 @@ export function EventNav({ eventId, isAdmin, format, canEditScores = false }: { 
             </Fragment>
           );
         })}
+        <Link {...help} className={`${link(false)} hidden min-h-[1.875rem] shrink-0 border-t border-base-300 lg:mt-1.5 lg:flex lg:min-h-10 lg:rounded-t-none`}>
+          <CircleHelp size={15} aria-hidden className="shrink-0" />
+          Como usar esta tela
+        </Link>
       </nav>
       <button
         type="button"
@@ -129,6 +137,9 @@ export function EventNav({ eventId, isAdmin, format, canEditScores = false }: { 
                   </section>
                 );
               })}
+              <Link {...help} onClick={() => setOpen(false)} className={`${link(false)} min-h-11 border-t border-base-300 pt-2`}>
+                <CircleHelp size={16} aria-hidden className="shrink-0" /> Como usar esta tela
+              </Link>
             </div>
           </ToolDialog>,
           document.body,

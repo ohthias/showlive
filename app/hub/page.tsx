@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
-import { ArrowRight, CalendarClock, Radio } from "lucide-react";
+import { ArrowRight, CalendarClock } from "lucide-react";
+import { Bit } from "@/components/bit/Bit";
 import { CreateEventButton } from "@/components/hub/CreateEventDialog";
 import { DuplicateEventButton } from "@/components/hub/DuplicateEventButton";
 import { EventWhen } from "@/components/hub/EventWhen";
 import { SaveEventTemplateButton } from "@/components/hub/SaveEventTemplateButton";
 import { StatusPill } from "@/components/hub/StatusPill";
 import { LiveThreadView } from "@/components/hub/ThreadView";
-import { EmptyState } from "@/components/ui/brand";
+import { cornerBtn } from "@/components/ui/brand";
 import { toolLinkClass } from "@/components/ui/tool";
 import { getIdentity, hasRole, requireEventRole } from "@/lib/auth/access";
 import { formatLabel } from "@/lib/competition/event-format";
@@ -54,23 +55,45 @@ export default async function HubHome({ searchParams }: { searchParams: Promise<
   const eventTemplates = options.eventTemplates.map(({ id, name }) => ({ id, name }));
   // /hub?novo=ID abre a janela com o template marcado (botão "Usar" em Templates).
   const create = { ...options, startWith: typeof novo === "string" ? novo : undefined };
+  // Quem só foi convidado para ajudar também nunca criou um evento.
+  const firstTime = !events.some((e) => e.role === "owner");
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="stage-display text-3xl sm:text-4xl">Olá, {me?.name?.split(" ")[0] ?? "organizador"}</h1>
-        {events.length > 0 && <CreateEventButton quiet={!!thread} {...create} />}
+        {events.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {firstTime && (
+              <Link href="/hub/primeiro-evento" className={toolLinkClass("ghost", "md")}>
+                Criar com a ajuda do Bit
+              </Link>
+            )}
+            <CreateEventButton quiet={!!thread} {...create} />
+          </div>
+        )}
       </div>
 
       {events.length === 0 && (
         <div className="mt-8">
-          <EmptyState
-            icon={<Radio size={22} />}
-            title="Nenhum evento ainda"
-            text="Crie o primeiro. Dá para testar à vontade na preparação e zerar as notas depois."
-          >
-            <CreateEventButton {...create} />
-          </EmptyState>
+          <div className="flex flex-col items-start gap-6 rounded-tl-[2rem] rounded-br-[2rem] rounded-tr-md rounded-bl-md bg-base-200/60 p-6 sm:flex-row sm:items-center sm:gap-10 sm:p-10">
+            <Bit mood="oi" size={128} className="max-sm:[zoom:0.7]" />
+            <div className="min-w-0">
+              <h2 className="text-2xl font-black tracking-tight sm:text-3xl">Vamos criar seu primeiro evento?</h2>
+              <p className="mt-2 max-w-lg text-base-content/70">
+                O Bit faz quatro perguntas e deixa regras, rodadas e mesas prontas. Dá para ensaiar à vontade e zerar as notas depois.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <Link href="/hub/primeiro-evento" className={`btn btn-primary gap-2 ${cornerBtn}`}>
+                  Criar com o Bit <ArrowRight size={17} />
+                </Link>
+                <CreateEventButton {...create} quiet label="Criar sem ajuda" />
+              </div>
+              <Link href="/recursos" className="link mt-4 inline-block text-sm text-base-content/70">
+                Ver o que o ShowLive faz
+              </Link>
+            </div>
+          </div>
           <h2 className="mt-8 text-lg font-black tracking-tight">Ou comece de um pré-pronto</h2>
           <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {options.readyTemplates.map((t) => (

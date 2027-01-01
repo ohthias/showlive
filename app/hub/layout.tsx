@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
-import { ArrowUpRight, LayoutTemplate, Settings } from "lucide-react";
+import { ArrowUpRight, CircleHelp, LayoutTemplate, Settings } from "lucide-react";
 import { AccountProvider } from "@/components/auth/AccountProvider";
 import { ByRoboStage, Logo } from "@/components/ui/brand";
 import { StickerTag, ToolScope } from "@/components/stage";
@@ -33,6 +33,9 @@ export default async function HubLayout({ children }: { children: React.ReactNod
             </Link>
             <Link href="/hub/configuracoes" className={toolLinkClass("ghost", "sm")}>
               <Settings size={15} /> <span className="hidden md:inline">Configurações</span>
+            </Link>
+            <Link href="/recursos" className={toolLinkClass("ghost", "sm")}>
+              <CircleHelp size={15} /> <span className="max-md:sr-only">Recursos</span>
             </Link>
             <a href={`${rs}/dashboard`} className={toolLinkClass("ghost", "sm", "hidden xl:inline-flex")}>
               Dashboard RoboStage <ArrowUpRight size={14} />

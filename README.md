@@ -112,6 +112,24 @@ A janela segue a do painel do RoboStage. O kit dela
 (`components/stage/core/FormDialog.tsx`) veio de `@robostage/stageui`: mudança
 de visual começa lá.
 
+## Primeiro evento com o Bit
+
+`/hub/primeiro-evento`: quatro perguntas (tipo, nome, data e local, equipes) e
+uma conferência. É a porta de entrada de quem ainda não tem evento; o hub vazio
+leva para lá. As perguntas e o que cada resposta vira ficam em
+`lib/onboarding/first-event.ts` (puro); o evento nasce de um pré-pronto, pela
+mesma criação de Novo evento. Pré-pronto novo precisa entrar em `KINDS`. O
+rascunho fica no `sessionStorage` até criar. O Bit com expressões é
+`components/bit/Bit.tsx`.
+
+## Página de recursos
+
+`/recursos`, pública: cada tela com imagem, passo a passo, onde fica e quem usa.
+O conteúdo está em `lib/guide/features.ts` e as imagens em
+`public/images/recursos`, tiradas com dados inventados. O menu do evento abre a
+explicação da tela em que a pessoa está. **Seção nova no menu exige um item no
+guia**, com imagem: `tests/guide.test.ts` falha sem ele.
+
 ## Configurações gerais
 
 `/hub/configuracoes` (antes, `/hub/preferencias`), da conta: quem organiza,
